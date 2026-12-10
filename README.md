@@ -5,8 +5,8 @@ Herramienta técnica para evaluar el desencadenamiento de licuefacción a partir
 ## Requerimientos y dependencias
 
 - Python 3.12 o posterior y uv.
-- PySide6 (Qt), Matplotlib, openpyxl, Jinja2, WeasyPrint, PyMuPDF; versiones fijadas en `uv.lock`.
-- Para memorias: TeX Live con `latexmk`, `lualatex`, `standalone`, `amsmath` y `amssymb` disponibles en PATH, más bibliotecas del sistema requeridas por WeasyPrint (Pango y sus dependencias; en Windows, configurar `WEASYPRINT_DLL_DIRECTORIES` si corresponde).
+- PySide6-Essentials (Qt), Matplotlib, openpyxl, Jinja2 y WeasyPrint; versiones fijadas en `uv.lock`. PySide6-Essentials incluye los módulos Qt utilizados; no se requieren Addons, PDF ni WebEngine.
+- Para memorias: SVG precompilados incluidos y bibliotecas del sistema requeridas por WeasyPrint (Pango y sus dependencias; en Windows, configurar `WEASYPRINT_DLL_DIRECTORIES` si corresponde).
 
 ## Instalación
 
@@ -14,17 +14,24 @@ Desde la raíz del repositorio:
 
 ```powershell
 uv sync
-uv run python -m unittest -v
 ```
+
+Si QtCore no carga después de migrar desde PySide6 completo, reinstalar los paquetes compartidos con `uv sync --locked --reinstall-package pyside6-essentials --reinstall-package shiboken6` y verificar `uv run python -c "from PySide6.QtCore import qVersion; print(qVersion())"`. Si persiste, cerrar ALF, eliminar `.venv` y ejecutar `uv sync --locked` de nuevo.
 
 ## Comandos
 
 - `uv run alf-gui`: interfaz gráfica. Ingresar datos del proyecto, elegir métodos, configurar parámetros y pegar el perfil SPT desde Excel. Ejecutar y exportar las tablas, figuras o memoria. Los campos avanzados prescriben Kσ y Kα; no calculan estabilidad de pendientes. La normalización japonesa de Tokimatsu–Yoshimi no usa los factores instrumentales NCEER.
-- `uv run alf`: interfaz de terminal (flechas o j/k, espacio, Tab y Enter). Usa el caso de ejemplo de `data.py`, genera los resultados y la memoria automáticamente.
-- `uv run python -m liquefy.memorias`: regenera la memoria de la última corrida; acepta opcionalmente la ruta de una corrida existente.
-- `uv run liquefy` y `uv run liquefy-gui`: alias de transición.
+- `uv run alf`: interfaz de terminal (flechas o j/k, espacio, Tab y Enter). Usa el caso de ejemplo de `data.py`. Sin destino, calcula en una carpeta temporal y muestra los resultados en la terminal. Para conservar todos los archivos y generar la memoria, use `uv run alf <directorio_de_resultados>`.
 
-Cada corrida guarda entradas, registro, CSV, Excel y gráficos PNG de 600 dpi y PDF vectoriales en `output/resultados_*`. La memoria PDF se genera bajo demanda en la GUI. Las tablas de pantalla y memoria muestran tres decimales, sin redondear los valores de cálculo para CSV/XLSX (sujetos a la precisión nativa de Excel). El LPI integra FS con umbral 1, independientemente de los límites de presentación.
+La GUI utiliza archivos temporales de trabajo (entradas, registro, CSV, Excel, PNG de 600 dpi y PDF vectoriales); se eliminan al cerrar la ventana de resultados o al salir normalmente de ALF. La memoria PDF se genera bajo demanda; solo se conservan las exportaciones guardadas fuera de esa carpeta. El programa no crea `output/` automáticamente ni borra corridas antiguas. Las tablas de pantalla y memoria muestran tres decimales, sin redondear los valores de cálculo para CSV/XLSX (sujetos a la precisión nativa de Excel). El LPI integra FS con umbral 1, independientemente de los límites de presentación.
+
+### Desarrollo y mantenimiento
+
+- `src/alf/` es el paquete de código. Los antiguos comandos e importaciones `liquefy` ya no se mantienen.
+- Los artículos de `papers/` son referencias de desarrollo; no son necesarios para ejecutar ni distribuir ALF.
+- `uv run python -m unittest -v`: pruebas.
+- `uv run python -m alf.memorias <ruta_de_corrida>`: regenerar la memoria de una corrida conservada explícitamente.
+- Solo al cambiar ecuaciones: instalar TeX Live (`latexmk`, `lualatex`, `standalone`, `amsmath`, `amssymb`) y ejecutar `uv run --with "pymupdf>=1.24,<2" python tools/prepare_formulas.py`. PyMuPDF y TeX no son requisitos del usuario.
 
 ## TODO — versiones futuras
 
@@ -34,5 +41,5 @@ Cada corrida guarda entradas, registro, CSV, Excel y gráficos PNG de 600 dpi y 
 - Ampliar y validar el dominio de suelos y correcciones específicas de cada método; verificar la compatibilidad de la normalización SPT de Tokimatsu–Seed y la interpolación frente a casos independientes. No extrapolar a arenas con finos sin sustento.
 - Automatizar escenarios de sensibilidad A–E y comparación cuantitativa con Liquefy (incluidos asentamientos por bandas de 5 m y perfiles superpuestos).
 - Guardar y recuperar proyectos de análisis; importar perfiles y resultados de referencia.
-- Empaquetar para Windows (PyInstaller/Nuitka), resolver dependencias externas de TeX y WeasyPrint, diseñar icono e instalador, y comprobar instalación en equipo limpio.
+- Empaquetar para Windows (PyInstaller/Nuitka), incluir bibliotecas nativas de WeasyPrint, diseñar icono e instalador, y comprobar instalación en equipo limpio.
 - Ampliar verificación con casos publicados, pruebas GUI y ensayos de sensibilidad; considerar cálculo explícito de Kα para condiciones con esfuerzo cortante estático y sobrecargas con formulación compatible, sin aplicar correcciones duplicadas.

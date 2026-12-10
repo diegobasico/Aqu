@@ -4,9 +4,9 @@ from pathlib import Path
 from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
-from liquefy.data import example_case
-from liquefy.gui.inputs import COLUMNS, build_input, paste_cells, parse_cell
-from liquefy.main import run
+from alf.data import example_case
+from alf.gui.inputs import COLUMNS, build_input, paste_cells, parse_cell
+from alf.main import run
 
 
 class GUIInputTests(unittest.TestCase):
@@ -50,8 +50,8 @@ class GUIInputTests(unittest.TestCase):
         with self.assertRaises(ValueError): parse_cell(2,'CH')
 
     def test_equipment_and_advanced_options(self):
-        from liquefy.safety_factor import METHODS
-        from liquefy.parameters import equipment_factors, fs_criteria
+        from alf.safety_factor import METHODS
+        from alf.parameters import equipment_factors, fs_criteria
         base=build_input(self.case,self.rows)
         self.assertEqual(equipment_factors(base,2.5),(1.,.8,1.))
         self.case['spt_options'].update(borehole_mm=150,liner=False,cs_unlined=1.2,rod_mode='fixed',rod_value=8.)
@@ -72,7 +72,7 @@ class GUIInputTests(unittest.TestCase):
         with self.assertRaises(ValueError): build_input(self.case,self.rows)
 
     def test_display_and_metadata(self):
-        from liquefy.gui.exports import display_value
+        from alf.gui.exports import display_value
         self.assertEqual(display_value('0.123456789'),'0.123')
         self.assertEqual(display_value(1),'1.000')
         self.assertEqual(display_value('1', 'Estrato'), '1')
@@ -83,7 +83,7 @@ class GUIInputTests(unittest.TestCase):
         self.assertEqual(build_input(self.case,self.rows)['project'],self.case['project'])
 
     def test_gui_run_defers_pdf(self):
-        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), patch('liquefy.main.generate') as generate:
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), patch('alf.main.generate') as generate:
             events = []
             folder = run(self.case,['youd'],['ishihara-yoshimine'],Path(tmp),generate_memory=False, progress=lambda p,m: events.append((p,m)))
             self.assertEqual(events[0][0], 0)
@@ -101,7 +101,7 @@ class GUIInputTests(unittest.TestCase):
             from PIL import Image
             with Image.open(folder/'png/fs_youd.png') as image:
                 self.assertAlmostEqual(image.info['dpi'][0],600,places=0)
-            from liquefy.gui.exports import export_table
+            from alf.gui.exports import export_table
             import csv
             source=folder/'csv/fs_youd.csv'
             with source.open(encoding='utf-8-sig') as f:
