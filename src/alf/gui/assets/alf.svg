@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 1254 1254">
+  <title>ALF — Análisis de Licuefacción</title>
+  <desc>Onda sísmica roja sobre estratos de arena y suelo, con napa freática y granularidad.</desc>
+  <defs>
+    <clipPath id="frame">
+      <rect x="66" y="66" width="1122" height="1122" rx="260"/>
+    </clipPath>
+    <linearGradient id="upper-sand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F1D27D"/>
+      <stop offset="1" stop-color="#E8C16A"/>
+    </linearGradient>
+    <linearGradient id="sand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e2ab76"/>
+      <stop offset="1" stop-color="#d9a06d"/>
+    </linearGradient>
+    <linearGradient id="earth" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#98603d"/>
+      <stop offset="1" stop-color="#895537"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#154566"/>
+      <stop offset="1" stop-color="#1b4d6c"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3e91dd"/>
+      <stop offset="1" stop-color="#082849"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect x="66" y="66" width="1122" height="1122" fill="url(#upper-sand)"/>
+    <path d="M66 314 C169 267 241 252 316 270 C420 294 487 331 563 326 C702 323 845 230 982 230 C1062 228 1123 253 1188 282 V1188 H66 Z" fill="url(#sand)"/>
+    <path d="M66 689 C185 635 265 628 365 650 C470 670 541 706 630 699 C771 687 869 625 1009 627 C1080 627 1132 639 1188 650 V1188 H66 Z" fill="url(#earth)"/>
+    <path d="M66 923 C175 870 254 866 345 887 C470 916 549 950 640 944 C772 934 879 873 1001 877 C1081 877 1136 900 1188 920 V1188 H66 Z" fill="url(#water)"/>
+    <g fill="#fff4e6">
+      <circle cx="310" cy="164" r="15"/>
+      <circle cx="588" cy="204" r="17"/>
+      <circle cx="932" cy="143" r="15"/>
+      <circle cx="196" cy="370" r="19"/>
+      <circle cx="368" cy="419" r="19"/>
+      <circle cx="920" cy="398" r="19"/>
+      <circle cx="1075" cy="342" r="19"/>
+      <circle cx="259" cy="1021" r="19"/>
+      <circle cx="990" cy="1019" r="19"/>
+    </g>
+    <path d="M118 574 H378 Q398 574 411 552 L461 479 L540 711 L626 313 L703 778 L786 486 L849 606 Q872 574 908 574 H1136" fill="none" stroke="#ff0020" stroke-width="43" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <rect x="66" y="66" width="1122" height="1122" rx="260" fill="none" stroke="url(#rim)" stroke-width="16"/>
+</svg>

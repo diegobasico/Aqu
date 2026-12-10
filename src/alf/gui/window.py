@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QScrollArea, QMenu, QFileDialog, QMessageBox, QStackedWidget, QSizePolicy, QProgressBar, QDateEdit, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView, QToolButton,
 )
 from PySide6.QtSvg import QSvgRenderer
+from .. import __version__
 from ..compatibility import selection_error, toggle_error
 from ..data import example_case
 from ..parameters import spt_options, advanced_options, project_info, fs_criteria
@@ -743,7 +744,7 @@ class ResultsWindow(TaskWindow):
 class MainWindow(TaskWindow):
     def __init__(self, session_root):
         super().__init__()
-        self.setWindowTitle('ALF 1.1.2 — Análisis de licuefacción'); self.resize(1100, 720)
+        self.setWindowTitle(f'ALF {__version__} — Análisis de licuefacción'); self.resize(1100, 720)
         self.results = []
         self.session_root = session_root
         self.pending_workspace = None
@@ -830,10 +831,19 @@ def show_centered(window, screen, width, height):
     window.show()
 
 
-def launch():
-    app = QApplication(sys.argv)
+def configure_application(app):
     app.setApplicationName('ALF')
-    app.setApplicationVersion('1.1.2')
+    app.setApplicationVersion(__version__)
+    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / 'assets' / 'alf.ico')))
+
+
+def launch():
+    if sys.platform == 'win32':
+        # Identidad estable para la barra de tareas, incluso al ejecutar con uv.
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Canotila.ALF')
+    app = QApplication(sys.argv)
+    configure_application(app)
     with TemporaryDirectory(prefix="ALF-", ignore_cleanup_errors=True) as directory:
         window = MainWindow(Path(directory))
         show_centered(window, QApplication.screenAt(QCursor.pos()), 1100, 800)

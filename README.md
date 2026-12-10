@@ -10,7 +10,9 @@ Herramienta técnica para evaluar el desencadenamiento de licuefacción a partir
 
 ## Instalación
 
-Desde la raíz del repositorio:
+Para el usuario final en Windows x64: descargar el ZIP de [GitHub Releases](https://github.com/diegobasico/ALF/releases), cuando se publique, extraer la carpeta completa y abrir `ALF.exe`. No requiere instalar Python, uv, TeX Live ni MSYS2.
+
+Para desarrollo, desde la raíz del repositorio:
 
 ```powershell
 uv sync
@@ -28,8 +30,10 @@ La GUI utiliza archivos temporales de trabajo (entradas, registro, CSV, Excel, P
 ### Desarrollo y mantenimiento
 
 - `src/alf/` es el paquete de código. Los antiguos comandos e importaciones `liquefy` ya no se mantienen.
-- Los artículos de `papers/` son referencias de desarrollo; no son necesarios para ejecutar ni distribuir ALF.
+- Los artículos de `papers/` son referencias de desarrollo; se conservan en el repositorio (verificar permisos de redistribución pública) y no se incluyen en el ejecutable ni en el ZIP del release.
 - `uv run python -m unittest -v`: pruebas.
+- `powershell -ExecutionPolicy Bypass -File .\packaging\build.ps1`: preparar la distribución Windows x64. Requisitos y validación en [RELEASE.md](RELEASE.md).
+- `uv version <versión>`: cambiar la versión del paquete. La GUI y el nombre del release la obtienen de los metadatos, sin editar las ventanas.
 - `uv run python -m alf.memorias <ruta_de_corrida>`: regenerar la memoria de una corrida conservada explícitamente.
 - Solo al cambiar ecuaciones: instalar TeX Live (`latexmk`, `lualatex`, `standalone`, `amsmath`, `amssymb`) y ejecutar `uv run --with "pymupdf>=1.24,<2" python tools/prepare_formulas.py`. PyMuPDF y TeX no son requisitos del usuario.
 
@@ -41,5 +45,5 @@ La GUI utiliza archivos temporales de trabajo (entradas, registro, CSV, Excel, P
 - Ampliar y validar el dominio de suelos y correcciones específicas de cada método; verificar la compatibilidad de la normalización SPT de Tokimatsu–Seed y la interpolación frente a casos independientes. No extrapolar a arenas con finos sin sustento.
 - Automatizar escenarios de sensibilidad A–E y comparación cuantitativa con Liquefy (incluidos asentamientos por bandas de 5 m y perfiles superpuestos).
 - Guardar y recuperar proyectos de análisis; importar perfiles y resultados de referencia.
-- Empaquetar para Windows (PyInstaller/Nuitka), incluir bibliotecas nativas de WeasyPrint, diseñar icono e instalador, y comprobar instalación en equipo limpio.
+- Validar el empaquetado PyInstaller en Windows limpio; preparar instalador y firma digital en una versión futura.
 - Ampliar verificación con casos publicados, pruebas GUI y ensayos de sensibilidad; considerar cálculo explícito de Kα para condiciones con esfuerzo cortante estático y sobrecargas con formulación compatible, sin aplicar correcciones duplicadas.
