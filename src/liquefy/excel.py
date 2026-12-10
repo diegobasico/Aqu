@@ -9,7 +9,7 @@ from openpyxl.utils import get_column_letter
 
 from .models import FSResult, SettlementResult
 from .report import presentation_rows
-from .presentation import method_label, preliminary, notes_for, GENERAL_NOTE, NOTES
+from .presentation import method_label, preliminary, notes_for, GENERAL_NOTE, NOTES, column_label
 from .indices import LPIResult
 
 
@@ -100,11 +100,21 @@ def export_workbook(tables: Mapping[str, Table], path: Path) -> None:
             cell.font = Font(bold=True, color='FFFFFF')
             cell.fill = PatternFill('solid', fgColor='253F59')
             cell.alignment = Alignment(wrap_text=True, vertical='center')
-            width = max(len(header), *(len(str(row.get(header) or '')) if not isinstance(row.get(header), float) else 11 for row in rows), 9)
-            sheet.column_dimensions[get_column_letter(i)].width = min(width + 2, 48)
+            # Excel usa unidades aproximadas de caracteres, con máximo de 255.
+            # Considerar tanto el encabezado como el contenido (incluido el número mostrado).
+            def content_width(value):
+                if value is None:
+                    return 0
+                if isinstance(value, float):
+                    return max(len(str(value)), len(f'{value:.4f}'))
+                return max(map(len, str(value).splitlines()), default=0)
+            width = max(len(header), *(content_width(row.get(header)) for row in rows), 9)
+            sheet.column_dimensions[get_column_letter(i)].width = min(width + 3, 255)
             for row_index in range(2, sheet.max_row + 1):
                 cell = sheet.cell(row_index,i)
-                if isinstance(cell.value,float):
+                if header == column_label('layer_index') and isinstance(cell.value, int):
+                    cell.number_format = '0'
+                elif isinstance(cell.value,float):
                     cell.number_format = '0.0000'
                 elif isinstance(cell.value,str):
                     cell.alignment = Alignment(wrap_text=True, vertical='center')
@@ -132,7 +142,7 @@ def export_workbook(tables: Mapping[str, Table], path: Path) -> None:
             # Preservar la advertencia sin columnas booleanas.
             if original.get('cumulative_complete') is False:
                 for cell in sheet[idx]:
-                    if headers[cell.column-1] == 'cumulative':
+                    if headers[cell.column-1] == column_label('cumulative'):
                         cell.comment = Comment('Acumulado incompleto: suma de aportes conocidos.', 'ALF')
             for key, value in original.items():
                 if key.endswith(' completo') and value is False:

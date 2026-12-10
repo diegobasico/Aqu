@@ -6,7 +6,7 @@ from math import isfinite
 import shutil
 
 
-def display_value(value):
+def display_value(value, header=None):
     if value is None or value == '':
         return ''
     if isinstance(value, bool):
@@ -14,6 +14,8 @@ def display_value(value):
     try:
         n = float(value)
         if isfinite(n):
+            if header in ('Estrato', 'layer_id', 'layer_index') and n.is_integer():
+                return str(int(n))
             return f'{n:.3f}'
     except (ValueError, TypeError):
         pass
@@ -58,7 +60,7 @@ def export_table(source, destination, title, headers, rows, shades):
         for group in groups:
             html.append('<section><h2>'+escape(title)+'</h2><table><thead><tr>'+''.join('<th>'+escape(headers[c])+'</th>' for c in group)+'</tr></thead><tbody>')
             for r,row in enumerate(rows):
-                html.append('<tr>'+''.join('<td'+(' class="prelim"' if (r,c) in shades else '')+'>'+escape(display_value(row[c]) or '—')+'</td>' for c in group)+'</tr>')
+                html.append('<tr>'+''.join('<td'+(' class="prelim"' if (r,c) in shades else '')+'>'+escape(display_value(row[c], headers[c]) or '—')+'</td>' for c in group)+'</tr>')
             html.append('</tbody></table><p>■ Estimación preliminar (sombreado crema). —: valor no disponible o no aplicable.</p></section>')
         HTML(string=''.join(html)).write_pdf(destination)
     else:

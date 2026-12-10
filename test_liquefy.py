@@ -162,6 +162,39 @@ class LiquefyTests(unittest.TestCase):
         self.assertNotIn('Observaciones', selector_lines(options, {'fs:youd'}, 0))
         self.assertTrue(any('[-]' in line and 'ishihara-yoshimine' in line for line in selector_lines(options, {'fs:tokimatsu-yoshimi-1983'}, 0)))
 
+    def test_public_headers_roundtrip(self):
+        from liquefy.presentation import HEADERS, internal_headers
+        from liquefy.report import presentation_rows
+        from liquefy.safety_factor import METHODS
+        from liquefy.indices import iwasaki_lpi
+        from liquefy.memorias import read_csv
+        import csv
+        data = example_case()
+        for fn in METHODS.values():
+            fs = fn(data)
+            for rows in (fs, iwasaki_lpi(fs)):
+                with TemporaryDirectory() as temp:
+                    path = Path(temp)/'individual.csv'
+                    export_results(rows, path)
+                    public = presentation_rows(rows)
+                    with path.open(encoding='utf-8-sig') as f:
+                        reader = csv.DictReader(f)
+                        values = list(reader)
+                    self.assertNotIn('layer_index', reader.fieldnames)
+                    self.assertNotIn('layer_id', reader.fieldnames)
+                    self.assertNotIn('fs', reader.fieldnames)
+                    self.assertIn('Factor de seguridad', reader.fieldnames)
+                    if 'layer_index' in rows[0]:
+                        self.assertIs(type(public[0]['Estrato']), int)
+                        self.assertEqual(values[0]['Estrato'], str(rows[0]['layer_index']))
+                    restored = read_csv(path)
+                    self.assertEqual(float(restored[2]['fs']), rows[2]['fs'])
+                    self.assertEqual(restored[2]['top'], str(rows[2]['top']))
+        self.assertEqual(internal_headers({'Desde (m)': '1', 'Hasta (m)': '2'}, summary=True), {'top (m)': '1', 'bottom (m)': '2'})
+        self.assertEqual(internal_headers({'top': '1', 'fs': '0.7'}), {'top': '1', 'fs': '0.7'})
+        for name in ('Estrato', 'layer_id', 'layer_index'):
+            self.assertEqual(internal_headers({name: '2'}), {'layer_index': '2'})
+
     def test_workbook_and_comparison(self) -> None:
         import csv
         from openpyxl import load_workbook
@@ -183,8 +216,15 @@ class LiquefyTests(unittest.TestCase):
             headers = [cell.value for cell in sheet[1]]
             self.assertIn('Referencia', headers)
             self.assertNotIn('source', headers)
-            self.assertIsNone(sheet.cell(20, headers.index('fs') + 1).value)
-            self.assertAlmostEqual(sheet.cell(4, headers.index('fs') + 1).value, fs['youd'][2]['fs'])
+            self.assertIn('Estrato', headers)
+            self.assertNotIn('layer_id', headers)
+            self.assertIs(type(sheet.cell(2, headers.index('Estrato')+1).value), int)
+            self.assertEqual(sheet.cell(2, headers.index('Estrato')+1).number_format, '0')
+            from openpyxl.utils import get_column_letter
+            for index, header in enumerate(headers, 1):
+                self.assertGreaterEqual(sheet.column_dimensions[get_column_letter(index)].width, len(header))
+            self.assertIsNone(sheet.cell(20, headers.index('Factor de seguridad') + 1).value)
+            self.assertAlmostEqual(sheet.cell(4, headers.index('Factor de seguridad') + 1).value, fs['youd'][2]['fs'])
             self.assertIsNotNone(workbook['resumen_asent_acumulado'].cell(21, 4).comment)
             self.assertEqual(sheet.cell(13, 1).fill.fgColor.rgb[-6:], 'F4EBD8')
             self.assertTrue(all(not isinstance(c.value, bool) for ws in workbook for row in ws for c in row))

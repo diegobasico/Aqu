@@ -75,6 +75,9 @@ class GUIInputTests(unittest.TestCase):
         from liquefy.gui.exports import display_value
         self.assertEqual(display_value('0.123456789'),'0.123')
         self.assertEqual(display_value(1),'1.000')
+        self.assertEqual(display_value('1', 'Estrato'), '1')
+        self.assertEqual(display_value('1', 'layer_id'), '1')
+        self.assertEqual(display_value('1.0', 'Estrato'), '1')
         self.assertEqual(display_value('SP-SM'),'SP-SM')
         self.case['project']={'name':'Proyecto A','engineer':'Profesional','date':'2026-12-10'}
         self.assertEqual(build_input(self.case,self.rows)['project'],self.case['project'])
@@ -106,7 +109,7 @@ class GUIInputTests(unittest.TestCase):
             destination=Path(tmp)/'tabla.xlsx'
             export_table(source,destination,'FS',headers,rows,set())
             from openpyxl import load_workbook
-            wb=load_workbook(destination); self.assertAlmostEqual(wb.active.cell(4,headers.index('fs')+1).value,float(rows[2][headers.index('fs')]),places=14); wb.close()
+            wb=load_workbook(destination); self.assertAlmostEqual(wb.active.cell(4,headers.index('Factor de seguridad')+1).value,float(rows[2][headers.index('Factor de seguridad')]),places=14); wb.close()
             export_table(source,Path(tmp)/'tabla.csv','FS',headers,rows,set())
             self.assertEqual(source.read_bytes(),(Path(tmp)/'tabla.csv').read_bytes())
             export_table(source,Path(tmp)/'tabla.pdf','FS',headers,rows,set())

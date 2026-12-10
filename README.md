@@ -28,6 +28,8 @@ Cada corrida guarda entradas, registro, CSV, Excel y gráficos PNG de 600 dpi y 
 
 ## TODO — versiones futuras
 
+- Incorporar más métodos de desencadenamiento, asentamientos e índices; documentar y verificar sus dominios de aplicación, normalizaciones y compatibilidades, y actualizar la matriz de selección.
+
 - Implementar criterios de susceptibilidad de finos y arcillas (NP, LL, LP, IP y humedad natural), con referencias y validación; los valores de la tarea para CL son LL/LP/IP/w = 42/20/22/28 y 45/22/23/30 %. Mantener su contribución a los esfuerzos aun si se excluyen del mecanismo granular.
 - Ampliar y validar el dominio de suelos y correcciones específicas de cada método; verificar la compatibilidad de la normalización SPT de Tokimatsu–Seed y la interpolación frente a casos independientes. No extrapolar a arenas con finos sin sustento.
 - Automatizar escenarios de sensibilidad A–E y comparación cuantitativa con Liquefy (incluidos asentamientos por bandas de 5 m y perfiles superpuestos).

@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from math import isfinite
 from pathlib import Path
 
-from .presentation import method_label
+from .presentation import method_label, column_label
 from .models import AnalysisInput, FSResult, SettlementBand, SettlementResult
 
 
@@ -126,7 +126,7 @@ LPI_HEADERS = {
 
 def presentation_rows(rows: Sequence[Mapping[str, object]]) -> list[dict[str, object]]:
     """Nombres de las tres columnas de interpretación en formatos tabulares."""
-    headers = {'status': 'Estado', 'observation': 'Observación', 'source': 'Referencia'}
+    headers = {}
     if rows and all(r.get('method') == 'iwasaki-1984-lpi' for r in rows):
         headers.update(LPI_HEADERS)
     result = []
@@ -137,7 +137,9 @@ def presentation_rows(rows: Sequence[Mapping[str, object]]) -> list[dict[str, ob
                 continue
             if k in {'method', 'fs_method', 'Método FS'} and isinstance(v, str):
                 v = method_label(v)
-            clean[headers.get(k, k)] = v
+            if k == 'layer_index':
+                v = int(v) if v is not None else None
+            clean[headers.get(k, column_label(k))] = v
         if row.get('cumulative_complete') is False:
             clean['Observación'] = '; '.join(filter(None, [str(clean.get('Observación', '')), 'Acumulado incompleto']))
         incomplete = [method_label(k.removesuffix(' completo')) for k, v in row.items() if k.endswith(' completo') and v is False]

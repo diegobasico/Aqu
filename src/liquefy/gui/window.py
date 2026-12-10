@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot, QLocale, QUrl, QDate, QSize, QTimer, QByteArray, QRectF
+from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot, QLocale, QUrl, QDate, QSize, QTimer, QByteArray, QRectF, QEvent
 from PySide6.QtGui import QDoubleValidator, QPixmap, QKeySequence, QShortcut, QDesktopServices, QCursor, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QTabWidget, QVBoxLayout, QHBoxLayout,
@@ -91,12 +91,13 @@ class CompactCriteriaTable(QTableWidget):
         super().__init__(3, 2)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setWordWrap(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.setWordWrap(False)
         self.verticalHeader().hide()
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        self.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.horizontalHeader().setStretchLastSection(False)
+        self.horizontalHeader().setResizeContentsPrecision(-1)
+        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self._height_timer = QTimer(self)
         self._height_timer.setSingleShot(True)
         self._height_timer.timeout.connect(self.fit_height)
@@ -108,6 +109,8 @@ class CompactCriteriaTable(QTableWidget):
     def fit_height(self):
         self.resizeRowsToContents()
         height = self.horizontalHeader().height() + sum(self.rowHeight(r) for r in range(self.rowCount())) + 2*self.frameWidth()
+        if self.horizontalHeader().length() > self.viewport().width():
+            height += self.horizontalScrollBar().sizeHint().height()
         if self.minimumHeight() != height or self.maximumHeight() != height:
             self.setFixedHeight(height)
 
@@ -343,7 +346,6 @@ class SPTPage(QWidget):
         self.model = GridModel([label for _,label in COLUMNS],
                                [[layer.get(key) for key,_ in COLUMNS] for layer in data['layers']], True, self)
         self.grid = Grid(self.model)
-        self.grid.horizontalHeader().setDefaultSectionSize(115)
         layout.addWidget(self.grid)
         actions = QHBoxLayout()
         for label, callback in [('Agregar fila', self.add), ('Eliminar filas seleccionadas', self.remove), ('Limpiar perfil', self.clear), ('Cargar ejemplo', self.example)]:
@@ -384,6 +386,9 @@ class GraphView(QScrollArea):
         self.shortcut.activated.connect(self.copy)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.label.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._pan = None
+        self.label.installEventFilter(self)
+        self.viewport().installEventFilter(self)
 
     def set_graph(self, path):
         self.path = path
@@ -421,6 +426,33 @@ class GraphView(QScrollArea):
             if delta: self.zoom_by(1.25 if delta>0 else .8)
             event.accept(); return
         super().wheelEvent(event)
+
+    def eventFilter(self, watched, event):
+        # Coordenadas globales: el contenido se mueve bajo el puntero.
+        kind = event.type()
+        if watched in (getattr(self, 'label', None), self.viewport()):
+            if kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.MiddleButton and not self.pixmap.isNull():
+                self._pan = (event.globalPosition(), self.horizontalScrollBar().value(), self.verticalScrollBar().value())
+                self._pan_widget = watched
+                watched.grabMouse()
+                self.label.setCursor(Qt.CursorShape.ClosedHandCursor)
+                self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+                return True
+            if getattr(self, '_pan', None) is not None:
+                if kind == QEvent.Type.MouseMove:
+                    origin, x, y = self._pan
+                    delta = event.globalPosition() - origin
+                    self.horizontalScrollBar().setValue(x - round(delta.x()))
+                    self.verticalScrollBar().setValue(y - round(delta.y()))
+                    return True
+                if (kind == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.MiddleButton) or kind in (QEvent.Type.UngrabMouse, QEvent.Type.Hide):
+                    self._pan = None
+                    if QWidget.mouseGrabber() is self._pan_widget:
+                        self._pan_widget.releaseMouse()
+                    self.label.unsetCursor()
+                    self.viewport().unsetCursor()
+                    return kind == QEvent.Type.MouseButtonRelease
+        return super().eventFilter(watched, event)
 
     def copy(self):
         if not self.pixmap.isNull():
@@ -496,7 +528,7 @@ class ResultPage(QWidget):
             graph_bar.addWidget(toolbar_button(label, icon, callback, self.graph_actions))
         graph_bar.addStretch(); layout.addWidget(self.graph_actions); self.graph_actions.hide()
         layout.addWidget(self.stack, 1)
-        self.note = QLabel('Seleccione las celdas y pulse Ctrl+C. Crema: estimación preliminar. En gráficos, pulse Ctrl+C o use el menú contextual.'); self.note.setWordWrap(True)
+        self.note = QLabel('Seleccione las celdas y pulse Ctrl+C. Crema: estimación preliminar. En gráficos, pulse Ctrl+C o use el menú contextual; arrastre con el botón central para desplazar la imagen.'); self.note.setWordWrap(True)
         layout.addWidget(self.note)
         self.method.currentIndexChanged.connect(self.refresh)
         self.mode.currentIndexChanged.connect(self.switch)
@@ -514,7 +546,6 @@ class ResultPage(QWidget):
         old_model = self.grid.model()
         self.grid.setModel(GridModel(headers, rows, parent=self, shades=shades))
         old_model.deleteLater()
-        self.grid.horizontalHeader().setDefaultSectionSize(125)
         self.graph.set_graph(None)
         available = graph is not None and graph.is_file()
         item = self.mode.model().item(1)

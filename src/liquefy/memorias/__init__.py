@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from ..parameters import project_info, spt_options, advanced_options, fs_criteria
 from ..progress import ProgressCallback, notify
-from ..presentation import method_label, NOTES, GENERAL_NOTE
+from ..presentation import method_label, NOTES, GENERAL_NOTE, column_label, internal_headers
 from ..report import LPI_HEADERS
 from .formulas import METHODS, DESCRIPTIONS, ASSUMPTIONS, STEPS
 from .notation import NOTATION
@@ -53,7 +53,7 @@ def render_formulas(formulas: list[str], folder: Path) -> dict[str, str]:
 
 def read_csv(path: Path) -> list[dict[str,str]]:
     with path.open(encoding='utf-8-sig',newline='') as handle:
-        return list(csv.DictReader(handle))
+        return [internal_headers(row, summary=path.stem.startswith('resumen_')) for row in csv.DictReader(handle)]
 
 
 def table_html(rows: list[dict], fields: list[tuple[str,str,float]], *, shaded: bool = True, summary: bool = False) -> str:
@@ -81,7 +81,7 @@ def table_html(rows: list[dict], fields: list[tuple[str,str,float]], *, shaded: 
 
 
 def fields(*spec):
-    return [(v,v,1.) if isinstance(v,str) else v for v in spec]
+    return [(v,column_label(v),1.) if isinstance(v,str) else v for v in spec]
 
 
 BASE = fields(('top','Desde (m)',1),('bottom','Hasta (m)',1),('soil','SUCS',1))
@@ -188,7 +188,7 @@ def generate(run: Path, *, progress: ProgressCallback | None = None) -> Path:
         prelim_by_label[label+' (cm)'] = {(float(r['top']),float(r['bottom'])) for r in rows if r.get('state')=='preliminary'}
         prelim_by_label[label+' — conocido (cm)'] = {(float(r['top']),float(r['bottom'])) for r in rows if any(p.get('state')=='preliminary' and float(p['bottom'])<=float(r['bottom']) for p in rows)}
     lpi_preliminary = {
-        r['Método FS'] for r in read_csv(csv_dir/'lpi_iwasaki.csv')
+        r['fs_method'] for r in read_csv(csv_dir/'lpi_iwasaki.csv')
         if r.get('Observación') == 'FS preliminar'
     } if (csv_dir/'lpi_iwasaki.csv').exists() else set()
     for key,title in names.items():

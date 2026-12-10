@@ -3,7 +3,7 @@ import csv
 import io
 from PySide6.QtCore import Qt, QAbstractTableModel, QModelIndex, Signal
 from PySide6.QtGui import QKeySequence, QColor
-from PySide6.QtWidgets import QApplication, QTableView, QMenu, QAbstractItemView, QMessageBox, QStyledItemDelegate, QComboBox
+from PySide6.QtWidgets import QApplication, QTableView, QMenu, QAbstractItemView, QMessageBox, QStyledItemDelegate, QComboBox, QHeaderView
 from .inputs import parse_cell, paste_cells, SOILS
 from .exports import display_value
 
@@ -29,7 +29,7 @@ class GridModel(QAbstractTableModel):
             return None
         value = self.rows[index.row()][index.column()]
         if role == Qt.ItemDataRole.DisplayRole:
-            return display_value(value)
+            return display_value(value, self.headers[index.column()])
         if role == Qt.ItemDataRole.EditRole:
             return '' if value is None else str(value)
         if role == Qt.ItemDataRole.BackgroundRole and (index.row(), index.column()) in self.shades:
@@ -87,6 +87,13 @@ class Grid(QTableView):
     def __init__(self, model, parent=None):
         super().__init__(parent)
         self.setModel(model)
+        self.setWordWrap(False)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        header = self.horizontalHeader()
+        header.setStretchLastSection(False)
+        header.setResizeContentsPrecision(-1)  # Todas las filas, no solo las visibles.
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         if model.editable:
             self.setItemDelegateForColumn(2, SoilDelegate(self))
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
