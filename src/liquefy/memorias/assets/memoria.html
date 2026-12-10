@@ -1,0 +1,40 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Memoria de cálculo — Liquefy</title><link rel="stylesheet" href="assets/estilo.css"><body>
+{% set numbering = namespace(tables=0, figures=0) %}
+{% macro table_caption(title) -%}
+{% set numbering.tables = numbering.tables + 1 %}
+<h3 class="table-caption">Tabla {{ numbering.tables }}. {{ title }}</h3>
+{%- endmacro %}
+{% macro plot_figure(path, title) -%}
+{% set numbering.figures = numbering.figures + 1 %}
+<figure class="result-figure"><img src="{{ path }}" alt="{{ title }}"><figcaption>Figura {{ numbering.figures }}. {{ title }}</figcaption></figure>
+{%- endmacro %}
+{% macro table_notes(table) -%}
+<aside class="table-notes">
+<div class="legend-row"><span class="legend-swatch"></span><span>Estimación preliminar{% if table.summary %} (solo celdas del método afectado){% endif %}.</span></div>
+<div class="legend-row"><span class="legend-dash">—</span><span>Valor no disponible o no aplicable.</span></div>
+{% if table.note %}<p class="note table-context">{{ table.note }}</p>{% endif %}
+</aside>
+{%- endmacro %}
+<h1>Memoria de cálculo</h1><p class="subtitle">Evaluación de licuefacción y asentamientos postsísmicos</p>
+<h2>Datos e hipótesis</h2>
+<h3>1.1. Parámetros de análisis</h3>
+{{ table_caption("Parámetros sísmicos, geotécnicos e hipótesis de análisis") }}
+<table><tbody>{% for k,v in parameters %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</tbody></table>
+<h3>1.2. Perfil estratigráfico y ensayos SPT</h3>
+{{ table_caption("Datos de los estratos y ensayos SPT") }}
+{{ profile | safe }}
+<section class="notation"><h3>1.3. Notación y simbología</h3>
+{% for group, entries in notation %}<h4>{{ group }}</h4><dl>{% for symbol, meaning in entries %}<dt>{{ symbol }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>{% endfor %}
+</section>
+{% for section in sections %}
+<section class="method"><h2>{{ section.title }}</h2>{% if section.subtitle %}<p class="reference">{{ section.subtitle }}</p>{% endif %}<p>{{ section.description }}</p><p class="reference">Referencia: {{ section.reference }}</p>
+{% if section.assumptions %}<p class="reference">Hipótesis de implementación: {{ section.assumptions }}</p>{% endif %}
+{% for step in section.steps %}<div class="calculation-step"><h4>{{ loop.index }}. {{ step.title }}</h4><p>{{ step.application }}</p><figure class="formula"><img src="{{ step.image }}"></figure><p class="reference formula-reference">Referencia: {{ step.reference }}</p></div>{% endfor %}
+</section>
+{% for table in section.tables %}<section class="wide">{{ table_caption(table.title ~ " — " ~ section.title) }}{{ table.html | safe }}{{ table_notes(table) }}</section>{% endfor %}
+{% if section.plot %}<section class="plot {{ section.orientation }}">{{ plot_figure(section.plot, "Perfil de resultados — " ~ section.title) }}</section>{% endif %}
+{% endfor %}
+{% if summaries %}
+{% for table in summaries %}<section class="wide">{% if loop.first %}<h2>Comparación de resultados</h2>{% endif %}{{ table_caption(table.title) }}{% if table.subtitle %}<p class="reference">{{ table.subtitle }}</p>{% endif %}{{ table.html | safe }}{{ table_notes(table) }}</section>{% endfor %}{% endif %}
+{% for plot in comparisons %}<section class="plot {{ plot.orientation }}">{{ plot_figure(plot.path, plot.title) }}</section>{% endfor %}
+</body></html>

@@ -1,0 +1,139 @@
+import logging
+from datetime import datetime
+from collections.abc import Sequence
+from pathlib import Path
+import sys
+import json
+
+from .data import example_case
+from .presentation import method_label
+from .models import AnalysisInput, FSResult, SettlementResult
+from .plots import (plot_fs, plot_settlement, comparison_figure, settlement_comparison_figure, lpi_figure)
+from .report import export_results, print_fs, print_settlement
+from .excel import export_workbook, comparison_tables, worksheet_tables
+from .safety_factor import METHODS as FS_METHODS
+from .indices import LPIResult, iwasaki_lpi
+from .settlement import METHODS as SETTLEMENT_METHODS
+from .selector import select_methods
+from .memorias import generate
+from .compatibility import DEPENDENCIES, selection_error
+
+DEFAULT_FS=['youd']
+DEFAULT_SETTLEMENT=['ishihara-yoshimine']
+
+
+def run(data: AnalysisInput, fs_methods: list[str], settlement_methods: list[str], output: Path) -> Path:
+    """Motor de corrida reutilizable desde GUI; no lee el terminal."""
+    fs_methods = list(dict.fromkeys(fs_methods))
+    settlement_methods = list(dict.fromkeys(settlement_methods))
+    if not fs_methods and not settlement_methods:
+        raise ValueError('Seleccione al menos un método')
+    if error := selection_error(fs_methods, settlement_methods):
+        raise ValueError(error)
+    folder=output/datetime.now().strftime('resultados_%Y%m%d_%H%M%S_%f')
+    folder.mkdir(parents=True,exist_ok=False)
+    logger = logging.Logger('liquefy.run', level=logging.INFO)
+    formatter = logging.Formatter('%(asctime)s | %(levelname)s | %(message)s', datefmt='%Y-%m-%d %H:%M:%S')
+    handler = logging.FileHandler(folder / 'liquefy.log', encoding='utf-8')
+    handler.setFormatter(formatter)
+    logger.addHandler(handler)
+    try:
+        logger.info('Inicio de corrida: FS=%s; asentamientos=%s', fs_methods, settlement_methods)
+        logger.info('Entrada: Mw=%s; PGA=%s g; NF=%.2f m', data['mw'], data['pga'], data['water'])
+        _execute(data, fs_methods, settlement_methods, folder, logger)
+        logger.info('Corrida completada')
+        print(f'\nResultados: {folder}\nRegistro: {folder / "liquefy.log"}')
+        return folder
+    except BaseException:
+        logger.exception('Corrida interrumpida; se conservan los archivos generados')
+        print(f'Corrida incompleta. Consulte {folder / "liquefy.log"}', file=sys.stderr)
+        raise
+    finally:
+        handler.close()
+        logger.removeHandler(handler)
+
+
+def _execute(data: AnalysisInput, fs_methods: list[str], settlement_methods: list[str], folder: Path, logger: logging.Logger) -> None:
+    csv_dir, excel_dir, png_dir = (folder / name for name in ('csv', 'excel', 'png'))
+    for directory in (csv_dir, excel_dir, png_dir):
+        directory.mkdir()
+    fs_groups: dict[str,list[FSResult]]={}
+    settlement_groups: dict[str,list[SettlementResult]]={}
+    indices: list[LPIResult] = []
+    lpi_groups: dict[str, Sequence[LPIResult]] = {}
+    for name in fs_methods:
+        logger.info("Calculando FS: %s", method_label(name))
+        rows=FS_METHODS[name](data)
+        fs_groups[name]=rows
+        print_fs(rows,data)
+        plot_fs(rows,png_dir/f'fs_{name}.png',lower=data['limite_fs_inferior'],upper=data['limite_fs_superior'],water=data['water'])
+        export_results(rows,csv_dir/f'fs_{name}.csv')
+    # Índices complementarios: una evaluación por cada perfil de FS.
+    for name, rows in fs_groups.items():
+        logger.info("Calculando índice de Iwasaki: %s", method_label(name))
+        lpi=iwasaki_lpi(rows)
+        indices.extend(lpi)
+        lpi_groups[name] = lpi
+        export_results(lpi, csv_dir / f"lpi_iwasaki_{name}.csv")
+        logger.info("LPI %s: %.3f–%.3f", name, lpi[-1]["cumulative_min"], lpi[-1]["cumulative_max"])
+        print(f"Índice de potencial de licuefacción (LPI) — Iwasaki et al. (1984): {lpi[-1]['cumulative_min']:.3f}–{lpi[-1]['cumulative_max']:.3f} (FS: {method_label(name)}; intervalo por datos faltantes, no incertidumbre estadística)")
+    for name in settlement_methods:
+        if name=='tokimatsu-seed':
+            pairs=[('independiente',[])]
+        else:
+            pairs=[(f,rs) for f,rs in fs_groups.items() if f in DEPENDENCIES[name]]
+        for fs_name,rs in pairs:
+            logger.info("Calculando asentamientos: %s | FS: %s", method_label(name), method_label(fs_name))
+            results=SETTLEMENT_METHODS[name](data,rs)
+            key=f'{name}_{fs_name}'
+            settlement_groups[key]=results
+            print_settlement(results,data)
+            plot_settlement(results,png_dir/f'settlement_{key}.png',water=data['water'])
+            export_results(results,csv_dir/f'settlement_{key}.csv')
+    if fs_groups:
+        export_results([r for rs in fs_groups.values() for r in rs],csv_dir/'fs_todos.csv')
+        export_results(indices,csv_dir/'lpi_iwasaki.csv')
+        lpi_figure(lpi_groups, water=data['water']).savefig(png_dir/'lpi_iwasaki.png',dpi=180)
+    if settlement_groups:
+        export_results([r for rs in settlement_groups.values() for r in rs],csv_dir/'asentamientos_todos.csv')
+    if len(fs_groups)>1:
+        comparison_figure(fs_groups,water=data['water'],lower=data['limite_fs_inferior'],upper=data['limite_fs_superior']).savefig(png_dir/'comparacion_fs.png',dpi=180)
+    if len(settlement_groups)>1:
+        settlement_comparison_figure(settlement_groups,water=data['water']).savefig(png_dir/'comparacion_asentamientos.png',dpi=180)
+    # CSV general con unión de columnas; method y fs_method identifican cada fila.
+    export_results([r for rs in fs_groups.values() for r in rs]+[r for rs in settlement_groups.values() for r in rs]+indices,csv_dir/'resultados_todos.csv')
+    summaries = comparison_tables(fs_groups, settlement_groups, lpi_groups)
+    for name, table in summaries.items():
+        export_results(table, csv_dir / f'{name}.csv')
+    export_workbook(worksheet_tables(summaries, fs_groups, settlement_groups, lpi_groups),
+                    excel_dir / 'resultados.xlsx')
+    (folder/'entrada.json').write_text(json.dumps({'data':data,'fs':fs_methods,'settlement':settlement_methods},ensure_ascii=False,indent=2),encoding='utf-8')
+    logger.info('Tablas y gráficos exportados')
+    for name, rows in [*fs_groups.items(), *settlement_groups.items()]:
+        for row in rows:
+            if row.get('warning'):
+                logger.warning('%s | %.2f–%.2f m | %s', name, row['top'], row['bottom'], row['warning'])
+    logger.info('Generando memoria de cálculo (LaTeX, SVG, HTML y PDF)')
+    print('\nGenerando memoria de cálculo...', flush=True)
+    pdf = generate(folder)
+    logger.info('Memoria generada: %s', pdf)
+    print(f'\nMemoria: {pdf}')
+
+
+def main() -> None:
+    if len(sys.argv) > 1:
+        raise SystemExit('Ejecute uv run liquefy sin argumentos; seleccione los métodos en el menú.')
+    fs = DEFAULT_FS.copy()
+    settlements = DEFAULT_SETTLEMENT.copy()
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        options = [(f'fs:{n}', method_label(n)) for n in FS_METHODS] + [(f's:{n}', method_label(n)) for n in SETTLEMENT_METHODS]
+        chosen = select_methods(options, {'fs:youd', 's:ishihara-yoshimine'})
+        if not chosen:
+            return
+        fs = [x[3:] for x in chosen if x.startswith('fs:')]
+        settlements = [x[2:] for x in chosen if x.startswith('s:')]
+    run(example_case(), fs, settlements, Path('output'))
+
+
+if __name__ == '__main__':
+    main()

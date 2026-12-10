@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Entornos virtuales
+.venv/
+venv/
+.env
+.env.*
+
+# Herramientas de desarrollo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+htmlcov/
+
+# Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Resultados generados
+output/
+*.log
+
+# Archivos temporales de LaTeX
+*.aux
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Archivos temporales del sistema
+.DS_Store
+Thumbs.db
+Desktop.ini
+~$*
