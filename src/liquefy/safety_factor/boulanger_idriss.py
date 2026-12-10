@@ -2,7 +2,8 @@
 from math import exp, log, sin, sqrt
 from ..models import AnalysisInput, FSResult
 from ..profile import discretize
-from .common import result, rod_factor
+from .common import result
+from ..parameters import equipment_factors, advanced_options
 
 # Criterio conservador del código basado en el alcance de casos históricos.
 RD_WARNING_DEPTH = 12.0
@@ -32,12 +33,15 @@ def boulanger_idriss(data: AnalysisInput) -> list[FSResult]:
     intervals = discretize(data)
     if not 5.5 <= mw <= 8.5 or data['layers'][-1]['bottom'] > 23:
         raise ValueError('Dominio de implementación BI2014: Mw 5.5–8.5, z ≤ 23 m')
+    options = advanced_options(data)
+    kalpha = options['kalpha']
     method = "boulanger-idriss-2014"
     citation = "Boulanger e Idriss (2014), pág. 17"
     for i in intervals:
         z = i['z']
-        ce, cr = data['er']/60, rod_factor(i['z_spt'])
-        n60 = i['n']*ce*cr
+        ce = data['er']/60
+        cb, cr, cs = equipment_factors(data, i['z_spt'])
+        n60 = i['n']*ce*cb*cr*cs
         cn, n1, x = normalize(n60, i['fc'], i['effective_test'], pa)
         rd = exp(-1.012-1.126*sin(z/11.73+5.133)+mw*(.106+.118*sin(z/11.28+5.142)))
         csr = .65*data['pga']*i['sigma']/i['effective']*rd
@@ -51,16 +55,18 @@ def boulanger_idriss(data: AnalysisInput) -> list[FSResult]:
         if i['soil'] != 'CL' and i['saturated'] and x <= 40:
             c_sigma = min(.3, 1/(18.9-2.55*sqrt(min(x,37.))))
             ksigma = min(1.1, 1-c_sigma*log(i['effective']/pa))
+            if options['bi_ksigma'] is not None:
+                ksigma = options['bi_ksigma']
             if ksigma > 0:
                 crr75 = exp(x/14.1+(x/126)**2-(x/23.6)**3+(x/25.4)**4-2.8)
-                crr = crr75*msf*ksigma
+                crr = crr75*msf*ksigma*kalpha
         if x > 40 and i['soil'] != 'CL' and i['saturated']:
             warning = '; '.join(filter(None, [warning, 'Ncs > 40; sin extrapolar']))
         rows.append(result(i, method, data,
                            "Boulanger e Idriss (2014), pág. 9, 17" if z > RD_WARNING_DEPTH else citation,
-                           ce=ce, cb=1., cr=cr, cs=1., cn=cn, n60=n60, n1=n1,
+                           ce=ce, cb=cb, cr=cr, cs=cs, cn=cn, n60=n60, n1=n1,
                            ncs=None if i['soil']=='CL' else x, rd=rd, csr=csr,
-                           crr75=crr75, msf=msf, ksigma=ksigma, kalpha=1., crr=crr,
+                           crr75=crr75, msf=msf, ksigma=ksigma, kalpha=kalpha, crr=crr,
                            reason='Ncs > 40 o Kσ no positivo', warning=warning))
     return rows
 

@@ -124,15 +124,25 @@ def settlement_figure(rows: Sequence[SettlementResult], *, water: float | None =
     return figure
 
 
+GRAPH_DPI = 600
+
+
+def save_figure(figure, path):
+    # El PDF conserva líneas y texto vectoriales; PNG conserva resolución de 600 dpi.
+    figure.savefig(path, dpi=GRAPH_DPI)
+    figure.savefig(path.with_suffix('.pdf'), dpi=GRAPH_DPI)
+    figure.clear()
+
+
 def plot_fs(rows: Sequence[FSResult], path: Path, lower: float = 1.00, upper: float = 1.20,
             *, water: float | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fs_figure(rows, lower, upper, water=water).savefig(path, dpi=180)
+    save_figure(fs_figure(rows, lower, upper, water=water), path)
 
 
 def plot_settlement(rows: Sequence[SettlementResult], path: Path, *, water: float | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    settlement_figure(rows, water=water).savefig(path, dpi=180)
+    save_figure(settlement_figure(rows, water=water), path)
 
 
 def comparison_figure(groups: dict[str, Sequence[FSResult]], *, water: float,
@@ -218,4 +228,31 @@ def lpi_figure(groups: dict[str, Sequence[LPIResult]], *, water: float | None = 
     fig.suptitle('Iwasaki et al. (1984) — LPI')
     fig.text(.5,.935,'Índice de potencial de licuefacción (Liquefaction Potential Index)',ha='center',fontsize=9)
     fig.tight_layout(rect=(0,.02,1,.91))
+    return fig
+
+
+def diagnostic_figure(rows: Sequence[FSResult], *, water: float | None = None) -> Figure:
+    """Perfiles requeridos por la tarea: SPT, tensiones y demanda/resistencia."""
+    if not rows:
+        raise ValueError('Sin resultados FS')
+    fig = Figure(figsize=(11.4, 8.2))
+    axes = fig.subplots(1, 3, sharey=True)
+    specs = [
+        [('n', 'N-SPT campo'), ('n60', 'N60'), ('n1', 'N1' if rows[0]['method']=='tokimatsu-yoshimi-1983' else '(N1)60'), ('ncs', '(N1)60cs'), ('na', 'Na')],
+        [('sigma', 'σv'), ('effective', 'σ′v'), ('u', 'u')],
+        [('csr', 'CSR'), ('crr', 'CRR corregida')],
+    ]
+    for axis, fields, xlabel in zip(axes, specs, ['Golpes', 'Esfuerzo (kPa)', 'Relación de esfuerzos'], strict=True):
+        for j,(key,label) in enumerate(fields):
+            if not any(r.get(key) is not None for r in rows):
+                continue
+            color=f'C{j}'
+            axis.plot([], [], color=color, label=label)
+            _step_profile(axis, [(r['top'],r['bottom'],r.get(key),'--' if key=='crr' and r['warning'] else '-') for r in rows],color)
+        _profile_axis(axis, rows[-1]['bottom'], water)
+        axis.set(xlabel=xlabel, xlim=(0,None)); axis.legend(loc='best',fontsize=8)
+    axes[0].set_ylabel('Profundidad (m)')
+    fig.suptitle('SPT, esfuerzos y demanda/resistencia — '+method_label(rows[0]['method']))
+    fig.text(.5,.02,'CSR y CRR corresponden al escenario sísmico analizado; discontinuidades: valor no disponible.',ha='center',fontsize=8)
+    fig.tight_layout(rect=(0,.045,1,.95))
     return fig

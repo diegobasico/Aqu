@@ -33,8 +33,31 @@ class Layer(TypedDict):
     ip: NotRequired[float]
 
 
+class ProjectInfo(TypedDict):
+    name: str
+    engineer: str
+    date: str
+
+
+class SPTOptions(TypedDict):
+    borehole_mm: float
+    liner: bool
+    cs_unlined: float
+    rod_mode: Literal['offset', 'fixed']
+    rod_value: float
+
+
+class AdvancedOptions(TypedDict):
+    youd_ksigma: float
+    bi_ksigma: float | None
+    kalpha: float
+
+
 class AnalysisInput(TypedDict):
     layers: list[Layer]
+    project: NotRequired[ProjectInfo]
+    spt_options: NotRequired[SPTOptions]
+    advanced: NotRequired[AdvancedOptions]
     mw: float
     pga: float
     water: float

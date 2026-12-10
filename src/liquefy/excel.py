@@ -133,12 +133,12 @@ def export_workbook(tables: Mapping[str, Table], path: Path) -> None:
             if original.get('cumulative_complete') is False:
                 for cell in sheet[idx]:
                     if headers[cell.column-1] == 'cumulative':
-                        cell.comment = Comment('Acumulado incompleto: suma de aportes conocidos.', 'Liquefy')
+                        cell.comment = Comment('Acumulado incompleto: suma de aportes conocidos.', 'ALF')
             for key, value in original.items():
                 if key.endswith(' completo') and value is False:
                     label = f'{method_label(key.removesuffix(" completo"))} — conocido (cm)'
                     if label in headers:
-                        sheet.cell(idx, headers.index(label)+1).comment = Comment('Acumulado incompleto.', 'Liquefy')
+                        sheet.cell(idx, headers.index(label)+1).comment = Comment('Acumulado incompleto.', 'ALF')
         note = notes_for(tables[name])
         if name.startswith('resumen_'):
             note = GENERAL_NOTE + ' ' + ' '.join(dict.fromkeys(NOTES[k] for k in NOTES if any(k in h for r in tables[name] for h in r if h.endswith((' preliminar', ' completo')))))

@@ -6,13 +6,13 @@ __pycache__/
 build/
 dist/
 
-# Entornos virtuales
+# Entornos
 .venv/
 venv/
 .env
 .env.*
 
-# Herramientas de desarrollo
+# Herramientas
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
@@ -26,17 +26,17 @@ htmlcov/
 *.swp
 *.swo
 
-# Resultados generados
+# Resultados
 output/
 *.log
 
-# Archivos temporales de LaTeX
+# LaTeX temporal
 *.aux
 *.fls
 *.fdb_latexmk
 *.synctex.gz
 
-# Archivos temporales del sistema
+# Sistema
 .DS_Store
 Thumbs.db
 Desktop.ini

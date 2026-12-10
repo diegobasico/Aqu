@@ -230,6 +230,7 @@ class LiquefyTests(unittest.TestCase):
                 folder = run(example_case(), methods, [], Path(tmp))
                 generate.assert_called_once_with(folder)
             for name in methods:
+                self.assertTrue((folder/'png'/f'lpi_iwasaki_{name}.png').is_file())
                 with (folder/'csv'/f'lpi_iwasaki_{name}.csv').open(encoding='utf-8-sig') as handle:
                     rows = list(csv.DictReader(handle))
                 expected = iwasaki_lpi(METHODS[name](example_case()))[-1]
@@ -239,7 +240,7 @@ class LiquefyTests(unittest.TestCase):
             self.assertIn('lpi_youd', wb.sheetnames)
             self.assertIn('lpi_boulanger-idriss-2014', wb.sheetnames)
             wb.close()
-            log = (folder/'liquefy.log').read_text(encoding='utf-8')
+            log = (folder/'alf.log').read_text(encoding='utf-8')
             self.assertEqual(log.count('Calculando índice de Iwasaki:'), 2)
             self.assertIn('Corrida completada', log)
 
@@ -321,14 +322,14 @@ class LiquefyTests(unittest.TestCase):
         table = dict(title="Resultados", html="<table></table>")
         sections = [dict(title=name, description="Método", reference="Referencia",
                          steps=[dict(title="Ecuación", application="Aplicación", image="formula.svg", reference="Ref")],
-                         tables=[table], plot="perfil.png", orientation="portrait")
+                         tables=[table], plots=[dict(path="perfil.png", title="Perfil de resultados — "+name)], orientation="portrait")
                     for name in ("Youd (2001)", "Boulanger e Idriss (2014)")]
         template = Environment(loader=FileSystemLoader(ASSETS)).get_template("memoria.html")
         html = template.render(parameters=[], profile="<table></table>", notation=[], sections=sections,
                                summaries=[table], comparisons=[dict(title="Comparación", path="comparacion.png", orientation="landscape")])
-        self.assertEqual(re.findall(r'class="table-caption">Tabla (\d+)\.', html), ["1", "2", "3", "4", "5"])
+        self.assertEqual(re.findall(r'class="table-caption">Tabla (\d+)\.', html), ["1", "2", "3", "4", "5", "6", "7"])
         self.assertEqual(re.findall(r'<figcaption>Figura (\d+)\.', html), ["1", "2", "3"])
-        self.assertIn("Tabla 3. Resultados — Youd (2001)", html)
+        self.assertIn("Tabla 5. Resultados — Youd (2001)", html)
         self.assertIn("Figura 2. Perfil de resultados — Boulanger e Idriss (2014)", html)
         self.assertIn("Figura 3. Comparación", html)
 
@@ -337,7 +338,7 @@ class LiquefyTests(unittest.TestCase):
         rows = [{'z': 11, 'a': .243, 'b': .279, 'c': None,
                  '_preliminary_columns': {'a', 'c'}, 'state': 'preliminary'}]
         html = table_html(rows, fields('z', 'a', 'b', 'c'), summary=True)
-        self.assertIn('<tr><td>11</td><td class="preliminary-cell">0.243</td><td>0.279</td><td>—</td></tr>', html)
+        self.assertIn('<tr><td>11.000</td><td class="preliminary-cell">0.243</td><td>0.279</td><td>—</td></tr>', html)
         self.assertNotIn('<tr class="preliminary">', html)
         self.assertIn('<tr class="preliminary">', table_html(rows, fields('z', 'a', 'b')))
 

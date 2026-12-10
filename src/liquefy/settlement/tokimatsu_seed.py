@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from math import sqrt
 from ..models import AnalysisInput, FSResult, SettlementResult, SettlementState
 from ..profile import discretize
-from ..safety_factor.common import rod_factor
+from ..parameters import equipment_factors
 
 from .tokimatsu_seed_table import estimate_strain, interpolate
 
@@ -26,7 +26,8 @@ def tokimatsu_seed(data: AnalysisInput, rows: Sequence[FSResult]) -> list[Settle
         strain: float | None = None
         settlement: float | None = None
         state: SettlementState
-        n1 = i['n']*data['er']/60*rod_factor(i['z_spt'])*min(1.7,sqrt(data['pa']/i['effective_test']))
+        cb, cr, cs = equipment_factors(data, i['z_spt'])
+        n1 = i['n']*data['er']/60*cb*cr*cs*min(1.7,sqrt(data['pa']/i['effective_test']))
         rd = 1-.00765*i['z'] if i['z'] <= 9.15 else 1.174-.0267*i['z']
         csr75 = None if rm is None else .65*data['pga']*i['sigma']/i['effective']*rd/rm
         source = 'Tokimatsu y Seed (1987), págs. 864, 866, 869'

@@ -9,6 +9,8 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+from ..parameters import project_info, spt_options, advanced_options, fs_criteria
+from ..progress import ProgressCallback, notify
 from ..presentation import method_label, NOTES, GENERAL_NOTE
 from ..report import LPI_HEADERS
 from .formulas import METHODS, DESCRIPTIONS, ASSUMPTIONS, STEPS
@@ -59,7 +61,7 @@ def table_html(rows: list[dict], fields: list[tuple[str,str,float]], *, shaded: 
         value = row.get(key)
         if value is None or value == '': return '—'
         try:
-            return f'{float(value)*scale:.3f}'.rstrip('0').rstrip('.')
+            return f'{float(value)*scale:.3f}'
         except (ValueError, TypeError):
             return escape(str(value))
     head = ''.join(f'<th>{escape(label)}</th>' for _,label,_ in fields)
@@ -85,7 +87,7 @@ def fields(*spec):
 BASE = fields(('top','Desde (m)',1),('bottom','Hasta (m)',1),('soil','SUCS',1))
 INTERPRET = fields('Estado','Observación','Referencia')
 FS_CORR = BASE+fields(('n','N',1),('fc','FC (%)',1),('ce','CE',1),('cb','CB',1),('cr','CR',1),('cs','CS',1),('cn','CN',1),('n60','N60',1),('n1','N1 / (N1)60',1),('ncs','Ncs',1),('na','Na',1))
-FS_RESULT = BASE+fields(('sigma','σv (kPa)',1),('u','u (kPa)',1),('effective','σ′v (kPa)',1),('rd','rd',1),('csr','CSR',1),('crr75','CRR7.5',1),('msf','MSF',1),('ksigma','Kσ',1),('crr','CRR',1),('fs','FS',1))+INTERPRET
+FS_RESULT = BASE+fields(('sigma','σv (kPa)',1),('u','u (kPa)',1),('effective','σ′v (kPa)',1),('rd','rd',1),('csr','CSR',1),('crr75','CRR7.5',1),('msf','MSF',1),('ksigma','Kσ',1),('kalpha','Kα',1),('crr','CRR',1),('fs','FS',1))+INTERPRET
 SET_RESULT = BASE+fields(('ncs','Ncs',1),('fs','FS',1),('dr','Dr (%)',100),('gamma_lim','γlim (%)',100),('f_alpha','Fα',1),('gamma_max','γmáx (%)',100),('strain','εv (%)',100),('settlement','ΔS (cm)',100),('cumulative','S conocido (cm)',100))+INTERPRET
 TS_RESULT = BASE+fields(('n1','(N1)60',1),('csr75','CSR7.5',1),('strain','εv (%)',100),('settlement','ΔS (cm)',100),('cumulative','S conocido (cm)',100))+INTERPRET
 
@@ -94,9 +96,10 @@ def make_table(title, rows, columns, *, summary=False):
     return {'title':title,'html':table_html(rows,[c for c in columns if any(r.get(c[0]) not in (None,'') for r in rows)], summary=summary)}
 
 
-def generate(run: Path) -> Path:
+def generate(run: Path, *, progress: ProgressCallback | None = None) -> Path:
     from jinja2 import Environment, FileSystemLoader, select_autoescape
     from weasyprint import HTML
+    notify(progress, 0, 'Leyendo resultados y preparando memoria')
     run = run.resolve()
     data = json.loads((run/'entrada.json').read_text(encoding='utf-8'))['data']
     out = run/'memoria'
@@ -150,14 +153,29 @@ def generate(run: Path) -> Path:
         assumptions = ASSUMPTIONS[key]
         if key == 'ishihara-yoshimine' and fs_key != 'youd':
             assumptions = assumptions.replace(' La transferencia de Ncs de Youd es aproximada.', '').replace('; la transferencia de Ncs de Youd es aproximada.', '.')
-        sections.append(dict(title=title,description=description,reference=reference,formulas=formulas,steps=steps,assumptions=assumptions,tables=tables,plot='graficos/'+plot.name,orientation='landscape' if stem.startswith('settlement_') else 'portrait',subtitle='Índice de potencial de licuefacción (Liquefaction Potential Index)' if key=='iwasaki-1984-lpi' else ''))
+        plots = [dict(path='graficos/'+plot.name, title='Perfil de resultados — '+title)]
+        if stem.startswith('fs_'):
+            diagnostic=png_dir/f'diagnostico_{key}.png'
+            if diagnostic.is_file():
+                shutil.copy2(diagnostic,out/'graficos'/diagnostic.name)
+                plots.append(dict(path='graficos/'+diagnostic.name,title='SPT, esfuerzos y demanda/resistencia — '+title,orientation='landscape'))
+        if key == 'iwasaki-1984-lpi':
+            individual = sorted(png_dir.glob('lpi_iwasaki_*.png'))
+            if individual:
+                plots = []
+                for item in individual:
+                    shutil.copy2(item, out/'graficos'/item.name)
+                    plots.append(dict(path='graficos/'+item.name, title='Perfil del LPI — '+method_label(item.stem.removeprefix('lpi_iwasaki_'))))
+        sections.append(dict(plots=plots,title=title,description=description,reference=reference,formulas=formulas,steps=steps,assumptions=assumptions,tables=tables,plot='graficos/'+plot.name,orientation='landscape' if stem.startswith('settlement_') else 'portrait',subtitle='Índice de potencial de licuefacción (Liquefaction Potential Index)' if key=='iwasaki-1984-lpi' else ''))
         all_formulas.extend(formulas)
     if not sections: raise ValueError('No se encontraron resultados individuales.')
     # Orden: desencadenamiento, asentamiento, índice complementario.
     sections.sort(key=lambda s: 2 if s['title'].startswith('Iwasaki') else 1 if 'Reconsolidación' in s['tables'][0]['title'] or s['tables'][0]['title']=='Resultados de reconsolidación' else 0)
+    notify(progress, 25, 'Compilando formulaciones LaTeX y SVG')
     svg = render_formulas(all_formulas,out/'formulas')
     for section in sections:
         section['steps'] = [dict(title=t, application=a, reference=r, image=svg[f]) for t,a,r,f in section['steps']]
+    notify(progress, 50, 'Preparando tablas comparativas')
     names = {'resumen_fs':'Comparación de factores de seguridad','resumen_asent_parcial':'Comparación de asentamientos parciales','resumen_asent_acumulado':'Comparación de acumulados conocidos','resumen_lpi':'Comparación del LPI'}
     summaries = []
     prelim_by_label = {}
@@ -203,13 +221,23 @@ def generate(run: Path) -> Path:
         if path.is_file():
             shutil.copy2(path,out/'graficos'/path.name)
             comparisons.append(dict(title=title,path='graficos/'+path.name,orientation='landscape' if name=='comparacion_asentamientos' else 'portrait'))
-    params = [('Magnitud Mw',data['mw']),('Aceleración máxima PGA (g)',data['pga']),('Napa freática (m)',f"{data['water']:.2f}"),('NF durante el ensayo (m)',f"{data['test_water']:.2f}"),('Eficiencia energética (%)',data['er']),('Presión de referencia (kPa)',data['pa']),('Peso unitario del agua (kN/m³)',data['gamma_w']),('Límites de FS',f"{data['limite_fs_inferior']:.2f} / {data['limite_fs_superior']:.2f}")]
+    if len(list(png_dir.glob('lpi_iwasaki_*.png'))) > 1:
+        comparisons.append(dict(title='Comparación del índice de potencial de licuefacción (LPI)', path='graficos/lpi_iwasaki.png', orientation='portrait'))
+    notify(progress, 65, 'Construyendo memoria HTML')
+    params = [('Magnitud Mw',data['mw']),('Aceleración máxima PGA (g)',data['pga']),('Napa freática (m)',data['water']),('NF durante el ensayo (m)',data['test_water']),('Eficiencia energética (%)',data['er']),('Presión de referencia (kPa)',data['pa']),('Peso unitario del agua (kN/m³)',data['gamma_w'])]
     params += [('Inclinación del terreno', '0° (campo libre)'), ('Sobrecarga superficial', '0 kPa'), ('Presión de poros', 'Hidrostática'), ('Punto de evaluación', 'Centro de cada intervalo'), ('Alcance de asentamientos', 'Reconsolidación granular saturada')]
+    info=project_info(data); opts=spt_options(data); adv=advanced_options(data)
+    general=[('Nombre del proyecto',info['name'] or '—'),('Profesional responsable',info['engineer'] or '—'),('Fecha',info['date'])]
+    params += [('Diámetro de perforación (mm)',opts['borehole_mm']),('Muestreador','Cuchara partida estándar '+('con revestimiento' if opts['liner'] else 'sin revestimiento')),('CS',1. if opts['liner'] else opts['cs_unlined']),('Longitud de barras (m)',f"zSPT + {opts['rod_value']:g}" if opts['rod_mode']=='offset' else f"{opts['rod_value']:g} (fija)"),('Kσ — Youd',adv['youd_ksigma']),('Kσ — BI2014', 'Automático' if adv['bi_ksigma'] is None else adv['bi_ksigma']),('Kα — Youd y BI2014',adv['kalpha']),('Profundidad investigada (m)',data['layers'][-1]['bottom']),('Discretización','Intervalos del perfil; división en la napa freática')]
+    params = [(k, f'{v:.3f}' if isinstance(v,(int,float)) else v) for k,v in params]
+    criteria=fs_criteria(data)
     profile = table_html(data['layers'],BASE+fields(('n','N',1),('fc','FC (%)',1),('gamma_nat','γnat (kN/m³)',1),('gamma_sat','γsat (kN/m³)',1)))
     env = Environment(loader=FileSystemLoader(ASSETS),autoescape=select_autoescape(['html']))
-    html = env.get_template('memoria.html').render(run=run.name,parameters=params,profile=profile,notation=NOTATION,sections=sections,summaries=summaries,comparisons=comparisons)
+    html = env.get_template('memoria.html').render(run=run.name,parameters=params,general=general,criteria=criteria,profile=profile,notation=NOTATION,sections=sections,summaries=summaries,comparisons=comparisons)
     path = out/'memoria.html'; path.write_text(html,encoding='utf-8')
+    notify(progress, 75, 'Renderizando memoria PDF')
     pdf = out/'memoria.pdf'; HTML(filename=str(path)).write_pdf(pdf)
+    notify(progress, 100, 'Memoria generada')
     return pdf
 
 
@@ -219,5 +247,5 @@ def cli() -> None:
     args = parser.parse_args()
     runs = sorted(p for p in Path("output").glob('resultados_*') if (p/'entrada.json').is_file())
     run = args.run or (runs[-1] if runs else None)
-    if run is None: parser.error('No hay corridas; ejecutar uv run liquefy primero.')
+    if run is None: parser.error('No hay corridas; ejecutar uv run alf primero.')
     print(f'Memoria: {generate(run)}')

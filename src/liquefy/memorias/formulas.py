@@ -3,7 +3,7 @@ COMMON = (
     'Los esfuerzos se integran sobre el perfil estratigráfico completo, separando los intervalos atravesados por la napa freática. El SPT se normaliza con el esfuerzo efectivo correspondiente a las condiciones del ensayo.',
     [r'\sigma_v(z)=\int_0^z\gamma(\zeta)\,d\zeta,\qquad u=\gamma_w\max(0,z-z_w),\qquad\sigma_v^{\prime}=\sigma_v-u',
      r'z_{SPT}=(z_a+z_b)/2,\qquad N_{60}=N\,C_E C_B C_R C_S',
-     r'C_E=ER/60,\quad C_B=C_S=1,\quad L_R=z_{SPT}+1\ \mathrm{m}',
+     r'C_E=ER/60,\quad C_B=C_B(D),\quad C_S=C_S(\mathrm{muestreador}),\quad L_R=z_{SPT}+\Delta L\ \mathrm{o}\ L_{\rm fijo}',
      r'C_R=\begin{cases}0.75&L_R<3\\0.80&3\le L_R<4\\0.85&4\le L_R<6\\0.95&6\le L_R<10\\1&L_R\ge10\end{cases}'],
 )
 CSR = r'CSR=0.65\frac{a_{\max}}g\frac{\sigma_v}{\sigma_v^{\prime}}r_d'
@@ -19,7 +19,7 @@ BI = [CSR,
 FS = r'FS_L=CRR_{7.5}\,MSF\,K_\sigma K_\alpha/CSR'
 SUM = r'\Delta S_i=\varepsilon_{v,i}H_i,\qquad S_{\rm conocido}=\sum_{i\ \rm evaluados}\Delta S_i'
 METHODS = {
- 'youd': ('Procedimiento simplificado determinístico con corrección por finos, energía y confinamiento. Se adopta el MSF revisado de Idriss y Kσ = Kα = 1. No se extrapola la ecuación de CRR para x ≥ 30. Los límites de clasificación provienen de la entrada, no del artículo.',
+ 'youd': ('Procedimiento simplificado determinístico con corrección por finos, energía y confinamiento. Se adopta el MSF revisado de Idriss y Kσ y Kα valen 1 por defecto o se introducen manualmente. No se extrapola la ecuación de CRR para x ≥ 30. Los límites de clasificación provienen de la entrada, no del artículo.',
           'Youd et al. (2001), tabla 2, ecuaciones 1–9 y 23–24; pp. 818–828.',
           [CSR,RD,CN,r'x=\alpha+\beta(N_1)_{60}',
            r'\alpha=\begin{cases}0&FC\le5\\e^{1.76-190/FC^2}&5<FC<35\\5&FC\ge35\end{cases}\qquad\beta=\begin{cases}1&FC\le5\\0.99+FC^{1.5}/1000&5<FC<35\\1.2&FC\ge35\end{cases}',
@@ -54,8 +54,8 @@ DESCRIPTIONS = {
  'iwasaki-1984-lpi': 'El índice integra la severidad del desencadenamiento de licuefacción a lo largo de los primeros veinte metros de suelo. La contribución de cada intervalo depende del déficit del factor de seguridad respecto de la unidad y de un peso decreciente con la profundidad. El propósito es caracterizar el potencial de licuefacción del perfil y sus efectos en superficie, en complemento de la evaluación puntual por estratos.',
 }
 ASSUMPTIONS = {
- 'youd': 'MSF revisado de Idriss; Kσ = Kα = 1. No se extrapola la curva CRR para x ≥ 30. Los umbrales de clasificación son parámetros de entrada. Se advierte si z > 15 m, el confinamiento supera Pa sin corregir Kσ, o el esfuerzo efectivo del ensayo supera 200 kPa (Youd et al., 2001, pp. 818, 820–821, 828).',
- 'boulanger-idriss-2014': 'Kα = 1 por campo libre. Se evalúa CRR únicamente para x ≤ 40; este corte es una restricción del código. Se advierte para z > 12 m por el alcance aproximado (10–12 m) de la base histórica SPT y la incertidumbre de rd (pág. 9, §2.2); no es un límite de validez de las ecuaciones.',
+ 'youd': 'MSF revisado de Idriss; Kσ y Kα valen 1 por defecto o se introducen manualmente. No se extrapola la curva CRR para x ≥ 30. Los umbrales de clasificación son parámetros de entrada. Se advierte si z > 15 m, el confinamiento supera Pa sin corregir Kσ, o el esfuerzo efectivo del ensayo supera 200 kPa (Youd et al., 2001, pp. 818, 820–821, 828).',
+ 'boulanger-idriss-2014': 'Kα = 1 por defecto; se admite un valor manual. Kσ se calcula por BI2014 salvo sustitución explícita por el usuario. Se evalúa CRR únicamente para x ≤ 40; este corte es una restricción del código. Se advierte para z > 12 m por el alcance aproximado (10–12 m) de la base histórica SPT y la incertidumbre de rd (pág. 9, §2.2); no es un límite de validez de las ecuaciones.',
  'tokimatsu-yoshimi-1983': 'Eficiencia de referencia japonesa aproximada de 80 %; deformación cortante de referencia de 2 %. Na no se transfiere como Ncs.',
  'ishihara-yoshimine': 'Aproximación algebraica recogida por Idriss y Boulanger (2008). Se limita a reconsolidación granular saturada; la transferencia de Ncs de Youd es aproximada.',
  'tokimatsu-seed': 'Solo reconsolidación de arenas limpias saturadas (FC ≤ 5 % es un criterio de implementación). La normalización SPT y rd se toman de Youd et al. (2001): equivalencia de referencia energética y tensional, no recalibración conjunta con TS1987. Las figuras 5 y 8 se tabulan mediante lecturas aproximadas; para deformaciones altas se complementan con la tabla 3. Los puntos P6 de alta deformación de la tabla 3 usados en la interpolación no son validación independiente. Para P1, las lecturas de 0,431 % y 1,478 % se comparan con 0,3 % y 1,5 % publicados; no se reproduce íntegramente P1 por N1,60 = 60 fuera de la figura. Los autores reconocen errores del orden de ±25 % en las correlaciones iniciales (pág. 863). Se reporta Estimado cuando existe una lectura, interpolación o cota identificada; no implica exactitud demostrada. Los tramos no respaldados quedan sin estimar. Los acumulados incluyen las cotas superiores de 0,1 % cuando corresponda.',
@@ -70,7 +70,7 @@ ASSUMPTIONS = {
 STRESS = ("Esfuerzos iniciales", "Se integra el peso de todos los estratos, incluso los excluidos del mecanismo. Se supone presión de poros hidrostática y se evalúan los esfuerzos en el centro del intervalo.", "Principio de esfuerzos efectivos; discretización e hipótesis hidrostática del programa.", COMMON[1][0])
 SPT = [
     ("Normalización instrumental", "Se toma el centro del estrato como profundidad del ensayo. El número de golpes se transforma a la eficiencia de referencia de 60 % antes de corregir el confinamiento.", "Youd et al. (2001), ec. 8 y tabla 2, pp. 820–822; posición del ensayo: hipótesis del programa.", COMMON[1][1]),
-    ("Energía y equipo", "Se emplea ER en porcentaje, diámetro de 100 mm y cuchara estándar con revestimiento. La longitud de barras se aproxima como la profundidad del ensayo más 1 m.", "Youd et al. (2001), tabla 2; geometría del equipo y longitud adicional: hipótesis del programa.", COMMON[1][2]),
+    ("Energía y equipo", "Se emplea ER en porcentaje. CB vale 1,00 para 65–115 mm, 1,05 para 150 mm y 1,15 para 200 mm. CS vale 1,00 con revestimiento y 1,10–1,30 sin revestimiento (valor elegido por el profesional). La longitud es zSPT más una longitud adicional o una longitud fija. Los valores usados figuran en parámetros de análisis.", "Youd et al. (2001), tabla 2; geometría del equipo y longitud adicional: hipótesis del programa.", COMMON[1][2]),
     ("Longitud de barras", "Se selecciona el factor correspondiente a la longitud de barras estimada, sin modificar el dato N de campo.", "Youd et al. (2001), tabla 2.", COMMON[1][3]),
 ]
 Y_REF = 'Youd et al. (2001)'
@@ -92,7 +92,7 @@ STEPS = {
     step('Coeficientes de finos', 'Los coeficientes empíricos dependen de FC en puntos porcentuales; no se aplican a arcillas excluidas del mecanismo granular.', Y_REF+', ecs. 6–7, pág. 820.', METHODS['youd'][2][4]),
     step('Resistencia cíclica de referencia', 'Se evalúa la curva de arena limpia para magnitud 7,5. Si x ≥ 30 no se extrapola y no se asigna un FS numérico.', Y_REF+', ec. 4, pág. 820.', METHODS['youd'][2][5]),
     step('Escala de magnitud', 'Se adoptan los factores revisados de Idriss para modificar la resistencia según la duración representativa del sismo.', Y_REF+', ec. 24 y tabla 3, pp. 826–827.', METHODS['youd'][2][6]),
-    step('Factor de seguridad', 'Se divide la resistencia corregida entre la demanda. Se toma Kσ = Kα = 1; se identifican las limitaciones por confinamiento, profundidad y los umbrales académicos de entrada.', Y_REF+', ec. 23 y correcciones por confinamiento e inclinación, pp. 826–828.', FS),
+    step('Factor de seguridad', 'Se divide la resistencia corregida entre la demanda. Se toma Kσ y Kα igual a 1 por defecto o se usan los factores manuales de entrada; se identifican las limitaciones por confinamiento, profundidad y los umbrales académicos de entrada.', Y_REF+', ec. 23 y correcciones por confinamiento e inclinación, pp. 826–828.', FS),
  ],
  'boulanger-idriss-2014': [STRESS, *SPT,
     step('Demanda cíclica', 'Se calcula la demanda normalizada por el esfuerzo efectivo del escenario sísmico.', B_REF+', ec. 2.2.', CSR),
@@ -101,10 +101,10 @@ STEPS = {
     step('Normalización iterativa', 'CN depende de x, que a su vez depende de CN. Se resuelve el residual por bisección entre 0 y 1,7 usando el confinamiento del ensayo.', B_REF+', ecs. 2.15a y 2.23; bisección: implementación numérica.', BI[3]),
     step('Exponente y ajuste por finos', 'El exponente limita x a 46 únicamente para CN; ΔN corrige por finos no plásticos, con FC en porcentaje.', B_REF+', ecs. 2.15c y 2.23.', BI[4]),
     step('Resistencia cíclica', 'Se evalúa la curva determinística para magnitud 7,5 y presión de referencia. El código no asigna CRR para x > 40.', B_REF+', ec. 2.25, pág. 17; corte x > 40: criterio del programa.', BI[5]),
-    step('Corrección de confinamiento', 'Se ajusta la resistencia al esfuerzo efectivo del sismo, distinto de la corrección CN del ensayo; se aplica el tope indicado para Cσ y Kσ.', B_REF+', ecs. 2.16a y 2.16c.', BI[6]),
+    step('Corrección de confinamiento', 'Se ajusta la resistencia al esfuerzo efectivo del sismo, distinto de la corrección CN del ensayo; se aplica el tope indicado para Cσ y Kσ salvo sustitución explícita de Kσ por un valor manual.', B_REF+', ecs. 2.16a y 2.16c.', BI[6]),
     step('Escala máxima de magnitud', 'La amplitud de la corrección de magnitud depende de la resistencia SPT equivalente.', B_REF+', ec. 2.21.', METHODS['boulanger-idriss-2014'][2][-3]),
     step('Escala de magnitud', 'Se transforma la resistencia de referencia a la magnitud del escenario con la forma no redondeada de la ecuación.', B_REF+', ecs. 2.18–2.19.', METHODS['boulanger-idriss-2014'][2][-2]),
-    step('Factor de seguridad', 'Se combina CRR, MSF y Kσ. Kα = 1 corresponde a terreno horizontal sin esfuerzo cortante estático inicial.', B_REF+', capítulo 2, marco de normalización y corrección de demanda/resistencia; hipótesis de campo libre.', FS),
+    step('Factor de seguridad', 'Se combina CRR, MSF y Kσ. Kα = 1 por defecto corresponde a terreno horizontal sin esfuerzo cortante estático inicial; un valor manual es un factor prescrito, no un cálculo de pendiente.', B_REF+', capítulo 2, marco de normalización y corrección de demanda/resistencia; hipótesis de campo libre.', FS),
  ],
  'tokimatsu-yoshimi-1983': [STRESS,
     step('Normalización japonesa del SPT', 'Se corrige el confinamiento en kgf/cm² (98,0665 kPa) y se aproxima la energía del sistema tonbi por ER/80. Na corresponde a la corrección propia del método, no a Ncs de Youd.', TY_REF+', ec. 10, pág. 60; ec. 21, pág. 69; conversión energética aproximada: hipótesis del programa.', METHODS['tokimatsu-yoshimi-1983'][2][0]),

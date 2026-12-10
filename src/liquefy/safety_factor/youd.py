@@ -2,13 +2,14 @@ from math import exp, sqrt
 
 from ..models import AnalysisInput, FSResult, FSState
 from ..profile import discretize, validate_input
+from ..parameters import equipment_factors, advanced_options
 
 
 def youd(data: AnalysisInput) -> list[FSResult]:
     """Youd et al. (2001).
 
     PGA en g, profundidades en m y esfuerzos en kPa.
-    Ksigma = Kalpha = 1.
+    Ksigma y Kalpha configurables; por defecto 1.
     """
 
     validate(data)
@@ -22,6 +23,8 @@ def youd(data: AnalysisInput) -> list[FSResult]:
     upper = data["limite_fs_superior"]
 
     msf = 10**2.24 / mw**2.56
+    options = advanced_options(data)
+    ksigma, kalpha = options["youd_ksigma"], options["kalpha"]
 
     rows: list[FSResult] = []
 
@@ -37,23 +40,8 @@ def youd(data: AnalysisInput) -> list[FSResult]:
         effective_test = interval["effective_test"]
 
         # Corrección instrumental del SPT.
-        length = z_spt + 1
-
         ce = er / 60
-        cb = 1.0
-        cs = 1.0
-
-        cr = (
-            0.75
-            if length < 3
-            else 0.80
-            if length < 4
-            else 0.85
-            if length < 6
-            else 0.95
-            if length < 10
-            else 1.0
-        )
+        cb, cr, cs = equipment_factors(data, z_spt)
 
         n60 = n * ce * cb * cr * cs
 
@@ -104,7 +92,7 @@ def youd(data: AnalysisInput) -> list[FSResult]:
                 1 / (34 - ncs) + ncs / 135 + 50 / (10 * ncs + 45) ** 2 - 1 / 200
             )
 
-            crr_value: float = crr75_value * msf
+            crr_value: float = crr75_value * msf * ksigma * kalpha
             fs_value: float = crr_value / csr
 
             crr75 = crr75_value
@@ -134,7 +122,7 @@ def youd(data: AnalysisInput) -> list[FSResult]:
             observations.append("z > 15 m")
             sources.append("818")
 
-        if soil != "CL" and interval["saturated"] and effective > pa:
+        if soil != "CL" and interval["saturated"] and effective > pa and ksigma == 1:
             warnings.append("Ksigma no evaluado")
             observations.append("Kσ = 1 asumido")
             sources.append("828")
@@ -160,8 +148,8 @@ def youd(data: AnalysisInput) -> list[FSResult]:
                 csr=csr,
                 crr75=crr75,
                 msf=msf,
-                ksigma=1.0,
-                kalpha=1.0,
+                ksigma=ksigma,
+                kalpha=kalpha,
                 crr=crr,
                 fs=fs,
                 state=state,

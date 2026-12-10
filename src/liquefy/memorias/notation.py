@@ -17,7 +17,8 @@ NOTATION = [
     ]),
     ('Normalización del SPT', [
         ('N, ER, FC', 'Número de golpes de campo, eficiencia energética (%) y contenido de finos (%).'),
-        ('L_R', 'Longitud de barras del SPT (m).'),
+        ('L_R, ΔL', 'Longitud total y longitud adicional de barras del SPT (m).'),
+        ('D', 'Diámetro de perforación del SPT (mm).'),
         ('CE, CB, CR, CS', 'Correcciones por energía, diámetro de perforación, barras y muestreador.'),
         ('CN', 'Factor de normalización por esfuerzo efectivo de confinamiento.'),
         ('N60, (N1)60', 'Golpes corregidos a 60 % de energía; luego normalizados por confinamiento.'),

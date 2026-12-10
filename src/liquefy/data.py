@@ -1,6 +1,7 @@
 from copy import deepcopy
 
 from .models import AnalysisInput, Layer
+from .parameters import SPT_DEFAULTS, ADVANCED_DEFAULTS, project_info
 
 # Perfil de la Tarea 03. Unidades: m, kN/m³ y FC en porcentaje.
 SPT: list[Layer] = [
@@ -43,4 +44,8 @@ CASE: AnalysisInput = {
 
 def example_case() -> AnalysisInput:
     """Copia independiente para CLI, pruebas o una futura GUI."""
-    return deepcopy(CASE)
+    data = deepcopy(CASE)
+    data["spt_options"] = dict(SPT_DEFAULTS)
+    data["advanced"] = dict(ADVANCED_DEFAULTS)
+    data["project"] = project_info(data)
+    return data

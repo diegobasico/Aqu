@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><title>Memoria de cálculo — Liquefy</title><link rel="stylesheet" href="assets/estilo.css"><body>
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Memoria de cálculo — ALF</title><link rel="stylesheet" href="assets/estilo.css"><body>
 {% set numbering = namespace(tables=0, figures=0) %}
 {% macro table_caption(title) -%}
 {% set numbering.tables = numbering.tables + 1 %}
@@ -17,14 +17,25 @@
 {%- endmacro %}
 <h1>Memoria de cálculo</h1><p class="subtitle">Evaluación de licuefacción y asentamientos postsísmicos</p>
 <h2>Datos e hipótesis</h2>
-<h3>1.1. Parámetros de análisis</h3>
+<h3>1.1. Datos generales</h3>
+{{ table_caption("Identificación del proyecto") }}
+<table><tbody>{% for k,v in general %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</tbody></table>
+<h3>1.2. Parámetros de análisis</h3>
 {{ table_caption("Parámetros sísmicos, geotécnicos e hipótesis de análisis") }}
 <table><tbody>{% for k,v in parameters %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</tbody></table>
-<h3>1.2. Perfil estratigráfico y ensayos SPT</h3>
+{{ table_caption("Criterios de interpretación del factor de seguridad") }}
+<table><thead><tr><th>Factor de seguridad</th><th>Interpretación</th></tr></thead><tbody>{% for k,v in criteria %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</tbody></table>
+<p class="reference">La condición marginal es un criterio de interpretación, no un límite normativo universal. El LPI conserva FS = 1 como umbral propio.</p>
+<h3>1.3. Perfil estratigráfico y ensayos SPT</h3>
 {{ table_caption("Datos de los estratos y ensayos SPT") }}
 {{ profile | safe }}
-<section class="notation"><h3>1.3. Notación y simbología</h3>
-{% for group, entries in notation %}<h4>{{ group }}</h4><dl>{% for symbol, meaning in entries %}<dt>{{ symbol }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>{% endfor %}
+<section class="notation"><h3>1.4. Notación y simbología</h3>
+{% for group, entries in notation %}
+<h4>{{ group }}</h4>
+<table class="notation-table" aria-label="{{ group }}"><colgroup><col class="notation-symbol"><col></colgroup><tbody>
+{% for symbol, meaning in entries %}<tr><td class="symbol">{{ symbol }}</td><td class="meaning">{{ meaning }}</td></tr>{% endfor %}
+</tbody></table>
+{% endfor %}
 </section>
 {% for section in sections %}
 <section class="method"><h2>{{ section.title }}</h2>{% if section.subtitle %}<p class="reference">{{ section.subtitle }}</p>{% endif %}<p>{{ section.description }}</p><p class="reference">Referencia: {{ section.reference }}</p>
@@ -32,7 +43,7 @@
 {% for step in section.steps %}<div class="calculation-step"><h4>{{ loop.index }}. {{ step.title }}</h4><p>{{ step.application }}</p><figure class="formula"><img src="{{ step.image }}"></figure><p class="reference formula-reference">Referencia: {{ step.reference }}</p></div>{% endfor %}
 </section>
 {% for table in section.tables %}<section class="wide">{{ table_caption(table.title ~ " — " ~ section.title) }}{{ table.html | safe }}{{ table_notes(table) }}</section>{% endfor %}
-{% if section.plot %}<section class="plot {{ section.orientation }}">{{ plot_figure(section.plot, "Perfil de resultados — " ~ section.title) }}</section>{% endif %}
+{% for plot in section.plots %}<section class="plot {{ plot.orientation | default(section.orientation) }}">{{ plot_figure(plot.path, plot.title) }}</section>{% endfor %}
 {% endfor %}
 {% if summaries %}
 {% for table in summaries %}<section class="wide">{% if loop.first %}<h2>Comparación de resultados</h2>{% endif %}{{ table_caption(table.title) }}{% if table.subtitle %}<p class="reference">{{ table.subtitle }}</p>{% endif %}{{ table.html | safe }}{{ table_notes(table) }}</section>{% endfor %}{% endif %}

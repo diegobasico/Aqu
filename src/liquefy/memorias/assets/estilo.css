@@ -17,9 +17,6 @@ th { background:#e8ebee; font-weight:bold; } tr { break-inside:avoid; } thead { 
 @media screen { body { max-width:265mm; margin:10mm auto; padding:0 5mm; } .plot img { max-width:100%; } }
 .notation { break-before:page; }
 h4 { font-size:10pt; margin:3mm 0 1mm; break-after:avoid; }
-dl { margin:0 0 3mm; }
-dt { float:left; clear:left; width:34mm; font-weight:bold; }
-dd { margin:0 0 1mm 36mm; break-inside:avoid; }
 .table-note { margin-top:-2mm; break-before:avoid; text-align:left; }
 .plot img { max-height:210mm; }
 .plot.landscape img { max-height:150mm; }
@@ -27,8 +24,12 @@ dd { margin:0 0 1mm 36mm; break-inside:avoid; }
 
 .notation { font-size:9pt; line-height:1.22; }
 .notation h4 { margin:2mm 0 .8mm; }
-.notation dl { margin:0 0 1.5mm; }
-.notation dd { margin-bottom:.7mm; }
+/* Sangría equivalente a una tabulación; tabla de maquetación sin bordes ni relleno. */
+.notation-table { width:96%; margin:0 0 2.5mm 6mm; font-size:10pt; line-height:1.3; border:none; background:transparent; }
+.notation-table col.notation-symbol { width:38mm; }
+.notation-table td { border:none; background:transparent; padding:1mm 2mm; vertical-align:top; }
+.notation-table td.symbol { text-align:center; font-weight:bold; }
+.notation-table td.meaning { text-align:left; }
 .wide table { font-size:7.5pt; line-height:1.16; }
 .wide th, .wide td { padding:.55mm; }
 

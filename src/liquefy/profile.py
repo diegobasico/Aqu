@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from math import isfinite
+from .parameters import validate_options
 
 from .models import (
     AnalysisInput,
@@ -104,3 +105,5 @@ def validate_input(data: AnalysisInput) -> None:
         if layer["soil"] not in {"SP", "SW", "SM", "SP-SM", "SW-SM", "CL"}:
             raise ValueError("SUCS fuera del alcance")
         end = b
+
+    validate_options(data)
