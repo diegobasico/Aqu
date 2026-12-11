@@ -4,9 +4,9 @@ from pathlib import Path
 from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
-from alf.data import example_case
-from alf.gui.inputs import COLUMNS, build_input, paste_cells, parse_cell
-from alf.main import run
+from aqu.data import example_case
+from aqu.gui.inputs import COLUMNS, build_input, paste_cells, parse_cell
+from aqu.main import run
 
 
 class GUIInputTests(unittest.TestCase):
@@ -50,8 +50,8 @@ class GUIInputTests(unittest.TestCase):
         with self.assertRaises(ValueError): parse_cell(2,'CH')
 
     def test_equipment_and_advanced_options(self):
-        from alf.safety_factor import METHODS
-        from alf.parameters import equipment_factors, fs_criteria
+        from aqu.safety_factor import METHODS
+        from aqu.parameters import equipment_factors, fs_criteria
         base=build_input(self.case,self.rows)
         self.assertEqual(equipment_factors(base,2.5),(1.,.8,1.))
         self.case['spt_options'].update(borehole_mm=150,liner=False,cs_unlined=1.2,rod_mode='fixed',rod_value=8.)
@@ -72,7 +72,7 @@ class GUIInputTests(unittest.TestCase):
         with self.assertRaises(ValueError): build_input(self.case,self.rows)
 
     def test_display_and_metadata(self):
-        from alf.gui.exports import display_value
+        from aqu.gui.exports import display_value
         self.assertEqual(display_value('0.123456789'),'0.123')
         self.assertEqual(display_value(1),'1.000')
         self.assertEqual(display_value('1', 'Estrato'), '1')
@@ -82,8 +82,12 @@ class GUIInputTests(unittest.TestCase):
         self.case['project']={'name':'Proyecto A','engineer':'Profesional','date':'2026-12-10'}
         self.assertEqual(build_input(self.case,self.rows)['project'],self.case['project'])
 
+    def test_obsolete_project_metadata_ignored(self):
+        self.case['project']['susceptibility_note'] = 'Texto anterior'
+        self.assertEqual(set(build_input(self.case, self.rows)['project']), {'name', 'engineer', 'date'})
+
     def test_gui_run_defers_pdf(self):
-        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), patch('alf.main.generate') as generate:
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), patch('aqu.main.generate') as generate:
             events = []
             folder = run(self.case,['youd'],['ishihara-yoshimine'],Path(tmp),generate_memory=False, progress=lambda p,m: events.append((p,m)))
             self.assertEqual(events[0][0], 0)
@@ -101,7 +105,7 @@ class GUIInputTests(unittest.TestCase):
             from PIL import Image
             with Image.open(folder/'png/fs_youd.png') as image:
                 self.assertAlmostEqual(image.info['dpi'][0],600,places=0)
-            from alf.gui.exports import export_table
+            from aqu.gui.exports import export_table
             import csv
             source=folder/'csv/fs_youd.csv'
             with source.open(encoding='utf-8-sig') as f:
@@ -109,7 +113,7 @@ class GUIInputTests(unittest.TestCase):
             destination=Path(tmp)/'tabla.xlsx'
             export_table(source,destination,'FS',headers,rows,set())
             from openpyxl import load_workbook
-            wb=load_workbook(destination); self.assertAlmostEqual(wb.active.cell(4,headers.index('Factor de seguridad')+1).value,float(rows[2][headers.index('Factor de seguridad')]),places=14); wb.close()
+            wb=load_workbook(destination); self.assertAlmostEqual(wb.active.cell(7,headers.index('Factor de seguridad')+1).value,float(rows[2][headers.index('Factor de seguridad')]),places=14); self.assertIsNone(wb.active.freeze_panes); self.assertIn('Youd',wb.active['A2'].value); self.assertEqual(wb.active['A4'].value,headers[0]); wb.close()
             export_table(source,Path(tmp)/'tabla.csv','FS',headers,rows,set())
             self.assertEqual(source.read_bytes(),(Path(tmp)/'tabla.csv').read_bytes())
             export_table(source,Path(tmp)/'tabla.pdf','FS',headers,rows,set())

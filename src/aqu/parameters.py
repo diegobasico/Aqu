@@ -16,7 +16,8 @@ def advanced_options(data):
 
 
 def project_info(data):
-    return {'name': '', 'engineer': '', 'date': date.today().isoformat(), **data.get('project', {})}
+    defaults = {'name': '', 'engineer': '', 'date': date.today().isoformat()}
+    return {key: data.get('project', {}).get(key, value) for key, value in defaults.items()}
 
 
 def rod_length(data, z_spt):

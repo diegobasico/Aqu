@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot, QLocale, QUrl, QDate, QSize, QTimer, QByteArray, QRectF, QEvent
+from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot, QLocale, QUrl, QDate, QSize, QTimer, QByteArray, QRectF, QEvent, QSettings
 from PySide6.QtGui import QDoubleValidator, QPixmap, QKeySequence, QShortcut, QDesktopServices, QCursor, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QTabWidget, QVBoxLayout, QHBoxLayout,
@@ -16,11 +16,11 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtSvg import QSvgRenderer
 from .. import __version__
-from ..compatibility import selection_error, toggle_error
+from ..compatibility import selection_error, toggle_error, selection_notices
 from ..data import example_case
 from ..parameters import spt_options, advanced_options, project_info, fs_criteria
 from .exports import export_table, validate_export_destination
-from ..excel import worksheet_name
+from ..excel import worksheet_name, DATA_ROW
 from ..main import run, DEFAULT_FS, DEFAULT_SETTLEMENT
 from ..memorias import generate
 from ..presentation import method_label
@@ -240,6 +240,7 @@ class MethodsPage(QWidget):
             box.setToolTip(reason or '')
             if reason and reason not in reasons:
                 reasons.append(reason)
+        reasons.extend(selection_notices(*self.methods()))
         self.notes.setText('Observaciones\n' + '\n'.join(f'{i}. {r}' for i,r in enumerate(reasons,1)) if reasons else '')
         self.notes.setVisible(bool(reasons))
 
@@ -482,7 +483,7 @@ def read_table(path):
         sheet = workbook[worksheet_name(path.stem)[:31]]
         for r, values in enumerate(rows):
             for c in range(len(values)):
-                fill = sheet.cell(r+2,c+1).fill
+                fill = sheet.cell(r+DATA_ROW,c+1).fill
                 if fill.patternType == 'solid' and fill.fgColor.type == 'rgb' and str(fill.fgColor.rgb).endswith('F4EBD8'):
                     shades.add((r,c))
     finally:
@@ -547,6 +548,7 @@ class ResultPage(QWidget):
         headers, rows, shades = read_table(table)
         old_model = self.grid.model()
         self.grid.setModel(GridModel(headers, rows, parent=self, shades=shades))
+        self.grid.resizeColumnsToContents()
         old_model.deleteLater()
         self.graph.set_graph(None)
         available = graph is not None and graph.is_file()
@@ -570,7 +572,7 @@ class ResultPage(QWidget):
         if not self.entries: return
         title,source,_=self.entries[self.method.currentIndex()]
         fmt={'.csv':'CSV (*.csv)','.xlsx':'Excel (*.xlsx)','.pdf':'PDF (*.pdf)'}[suffix]
-        name,_=QFileDialog.getSaveFileName(self,'Guardar tabla',str(Path.home()/(source.stem+suffix)),fmt)
+        name,_=QFileDialog.getSaveFileName(self,'Guardar tabla',save_dialog_path(source.stem+suffix),fmt)
         if not name: return
         window=self.window()
         destination=window.export_destination(Path(name).with_suffix(suffix))
@@ -583,7 +585,7 @@ class ResultPage(QWidget):
     def save_graph(self):
         source=self.graph.path
         if not source: return
-        name,kind=QFileDialog.getSaveFileName(self,'Guardar gráfico',str(Path.home()/source.name),'PNG (*.png);;PDF (*.pdf)')
+        name,kind=QFileDialog.getSaveFileName(self,'Guardar gráfico',save_dialog_path(source.name),'PNG (*.png);;PDF (*.pdf)')
         if not name: return
         suffix='.pdf' if kind.startswith('PDF') else '.png'
         destination=self.window().export_destination(Path(name).with_suffix(suffix))
@@ -598,8 +600,8 @@ class ResultPage(QWidget):
 
 
 def export_pdf(folder, destination, progress):
-    logger = logging.Logger('alf.gui.memory', level=logging.INFO)
-    handler = logging.FileHandler(folder/'alf.log', encoding='utf-8')
+    logger = logging.Logger('aqu.gui.memory', level=logging.INFO)
+    handler = logging.FileHandler(folder/'aqu.log', encoding='utf-8')
     handler.setFormatter(logging.Formatter('%(asctime)s | %(levelname)s | %(message)s'))
     logger.addHandler(handler)
     try:
@@ -628,13 +630,24 @@ def export_excel(folder, destination, progress):
     return destination
 
 
+def save_dialog_path(filename):
+    directory = Path(str(QSettings('Canotila', 'Aqu').value('exports/last_directory', str(Path.home()))))
+    return str((directory if directory.is_dir() else Path.home()) / filename)
+
+
+def remember_export(path):
+    settings = QSettings('Canotila', 'Aqu')
+    settings.setValue('exports/last_directory', str(Path(path).resolve().parent))
+    settings.sync()
+
+
 class ResultsWindow(TaskWindow):
     def __init__(self, folder, workspace, parent=None):
         super().__init__(parent)
         self.folder = folder
         self.workspace = workspace
         self.session_root = parent.session_root
-        self.setWindowTitle('ALF — Resultados'); self.resize(1200, 790)
+        self.setWindowTitle('Aqu — Resultados'); self.resize(1200, 790)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         central = QWidget(); layout = QVBoxLayout(central); self.setCentralWidget(central)
         csv_dir, png = folder/'csv', folder/'png'
@@ -643,7 +656,7 @@ class ResultsWindow(TaskWindow):
         lpi = [(method_label(p.stem.removeprefix("lpi_iwasaki_")),p,png/f'{p.stem}.png') for p in sorted(csv_dir.glob('lpi_iwasaki_*.csv'))]
         settlements = [(method_label(p.stem.removeprefix('settlement_')),p,png/f'{p.stem}.png') for p in sorted(csv_dir.glob('settlement_*.csv'))]
         comparisons = []
-        for name,label,graph in [('resumen_fs','Factores de seguridad','comparacion_fs'), ('resumen_asent_parcial','Asentamientos parciales','comparacion_asentamientos'), ('resumen_lpi','Índice de potencial de licuefacción (LPI)','lpi_iwasaki')]:
+        for name,label,graph in [('resumen_fs','Factores de seguridad','comparacion_fs'), ('resumen_asent_parcial','Asentamientos','comparacion_asentamientos'), ('resumen_lpi','Índice de potencial de licuefacción (LPI)','lpi_iwasaki')]:
             p = csv_dir/f'{name}.csv'
             if p.is_file(): comparisons.append((label,p,png/f'{graph}.png'))
         tabs = self.tabs = QTabWidget(); tabs.addTab(ResultPage(fs),'Licuefacción'); tabs.addTab(ResultPage(settlements),'Asentamientos'); tabs.addTab(ResultPage(lpi),'LPI'); tabs.setTabToolTip(2, 'Índice de potencial de licuefacción'); tabs.addTab(ResultPage(comparisons),'Comparaciones')
@@ -661,6 +674,7 @@ class ResultsWindow(TaskWindow):
 
     @Slot(object)
     def view_export_done(self, path):
+        remember_export(path)
         self.statusBar().showMessage('Archivo guardado correctamente.')
 
     @Slot(str)
@@ -677,7 +691,7 @@ class ResultsWindow(TaskWindow):
 
     def save_pdf(self):
         self.statusBar().showMessage('En espera del destino del PDF…')
-        name, _ = QFileDialog.getSaveFileName(self, 'Generar memoria de cálculo', str(Path.home()/'memoria.pdf'), 'PDF (*.pdf)')
+        name, _ = QFileDialog.getSaveFileName(self, 'Generar memoria de cálculo', save_dialog_path('memoria.pdf'), 'PDF (*.pdf)')
         if not name:
             self.statusBar().showMessage('Exportación de PDF cancelada.')
             return
@@ -690,6 +704,7 @@ class ResultsWindow(TaskWindow):
 
     @Slot(object)
     def pdf_done(self, path):
+        remember_export(path)
         self.statusBar().showMessage('Memoria PDF guardada. Abriendo visor…')
         if QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.resolve()))):
             self.statusBar().showMessage('Memoria PDF guardada. Solicitud de apertura enviada.')
@@ -703,7 +718,7 @@ class ResultsWindow(TaskWindow):
 
     def save_excel(self):
         self.statusBar().showMessage('En espera del destino del Excel…')
-        name, _ = QFileDialog.getSaveFileName(self, 'Guardar resultados', str(Path.home()/'resultados.xlsx'), 'Excel (*.xlsx)')
+        name, _ = QFileDialog.getSaveFileName(self, 'Guardar resultados', save_dialog_path('resultados.xlsx'), 'Excel (*.xlsx)')
         if not name:
             self.statusBar().showMessage('Exportación de Excel cancelada.')
             return
@@ -717,6 +732,7 @@ class ResultsWindow(TaskWindow):
 
     @Slot(object)
     def excel_done(self, path):
+        remember_export(path)
         self.statusBar().showMessage('Libro de Excel guardado. Abriendo aplicación…')
         if QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.resolve()))):
             self.statusBar().showMessage('Libro de Excel guardado. Solicitud de apertura enviada.')
@@ -744,7 +760,7 @@ class ResultsWindow(TaskWindow):
 class MainWindow(TaskWindow):
     def __init__(self, session_root):
         super().__init__()
-        self.setWindowTitle(f'ALF {__version__} — Análisis de licuefacción'); self.resize(1100, 720)
+        self.setWindowTitle(f'Aqu {__version__} — Análisis de licuefacción'); self.resize(1100, 720)
         self.results = []
         self.session_root = session_root
         self.pending_workspace = None
@@ -795,7 +811,7 @@ class MainWindow(TaskWindow):
         details = ''
         if self.pending_workspace is not None:
             # El registro sigue disponible como detalle del error, incluso después de limpiar.
-            for log in Path(self.pending_workspace.name).glob('resultados_*/alf.log'):
+            for log in Path(self.pending_workspace.name).glob('resultados_*/aqu.log'):
                 try:
                     details = log.read_text(encoding='utf-8', errors='replace')
                 except OSError:
@@ -832,19 +848,19 @@ def show_centered(window, screen, width, height):
 
 
 def configure_application(app):
-    app.setApplicationName('ALF')
+    app.setApplicationName('Aqu')
     app.setApplicationVersion(__version__)
-    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / 'assets' / 'alf.ico')))
+    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / 'assets' / 'aqu.ico')))
 
 
 def launch():
     if sys.platform == 'win32':
         # Identidad estable para la barra de tareas, incluso al ejecutar con uv.
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Canotila.ALF')
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Canotila.Aqu')
     app = QApplication(sys.argv)
     configure_application(app)
-    with TemporaryDirectory(prefix="ALF-", ignore_cleanup_errors=True) as directory:
+    with TemporaryDirectory(prefix="Aqu-", ignore_cleanup_errors=True) as directory:
         window = MainWindow(Path(directory))
         show_centered(window, QApplication.screenAt(QCursor.pos()), 1100, 800)
         code = app.exec()

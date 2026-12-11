@@ -7,6 +7,7 @@ import json
 from tempfile import TemporaryDirectory
 
 from .data import example_case
+from .parameters import project_info
 from .progress import ProgressCallback, notify
 from .presentation import method_label
 from .models import AnalysisInput, FSResult, SettlementResult
@@ -18,7 +19,7 @@ from .indices import LPIResult, iwasaki_lpi
 from .settlement import METHODS as SETTLEMENT_METHODS
 from .selector import select_methods
 from .memorias import generate
-from .compatibility import DEPENDENCIES, selection_error
+from .compatibility import selection_error, settlement_pairs, selection_notices
 
 DEFAULT_FS=['youd']
 DEFAULT_SETTLEMENT=['ishihara-yoshimine']
@@ -26,6 +27,8 @@ DEFAULT_SETTLEMENT=['ishihara-yoshimine']
 
 def run(data: AnalysisInput, fs_methods: list[str], settlement_methods: list[str], output: Path, *, generate_memory: bool = True, progress: ProgressCallback | None = None) -> Path:
     """Motor de corrida reutilizable desde GUI; no lee el terminal."""
+    if 'project' in data:
+        data = {**data, 'project': project_info(data)}
     fs_methods = list(dict.fromkeys(fs_methods))
     settlement_methods = list(dict.fromkeys(settlement_methods))
     if not fs_methods and not settlement_methods:
@@ -34,9 +37,9 @@ def run(data: AnalysisInput, fs_methods: list[str], settlement_methods: list[str
         raise ValueError(error)
     folder=output/datetime.now().strftime('resultados_%Y%m%d_%H%M%S_%f')
     folder.mkdir(parents=True,exist_ok=False)
-    logger = logging.Logger('alf.run', level=logging.INFO)
+    logger = logging.Logger('aqu.run', level=logging.INFO)
     formatter = logging.Formatter('%(asctime)s | %(levelname)s | %(message)s', datefmt='%Y-%m-%d %H:%M:%S')
-    handler = logging.FileHandler(folder / 'alf.log', encoding='utf-8')
+    handler = logging.FileHandler(folder / 'aqu.log', encoding='utf-8')
     handler.setFormatter(formatter)
     logger.addHandler(handler)
     try:
@@ -45,11 +48,11 @@ def run(data: AnalysisInput, fs_methods: list[str], settlement_methods: list[str
         _execute(data, fs_methods, settlement_methods, folder, logger, generate_memory=generate_memory, progress=progress)
         logger.info('Corrida completada')
         notify(progress, 100, 'Análisis completado')
-        print(f'\nResultados: {folder}\nRegistro: {folder / "alf.log"}')
+        print(f'\nResultados: {folder}\nRegistro: {folder / "aqu.log"}')
         return folder
     except BaseException:
         logger.exception('Corrida interrumpida')
-        print(f'Corrida incompleta. Consulte {folder / "alf.log"}', file=sys.stderr)
+        print(f'Corrida incompleta. Consulte {folder / "aqu.log"}', file=sys.stderr)
         raise
     finally:
         handler.close()
@@ -58,9 +61,11 @@ def run(data: AnalysisInput, fs_methods: list[str], settlement_methods: list[str
 
 def _execute(data: AnalysisInput, fs_methods: list[str], settlement_methods: list[str], folder: Path, logger: logging.Logger, *, generate_memory: bool = True, progress: ProgressCallback | None = None) -> None:
     # Cada paso representa trabajo completado, no tiempo transcurrido.
-    pairs_count = sum(1 if name == 'tokimatsu-seed' else
-                      sum(f in DEPENDENCIES[name] for f in fs_methods)
-                      for name in settlement_methods)
+    pairs = settlement_pairs(fs_methods, settlement_methods)
+    pairs_count = len(pairs)
+    for notice in selection_notices(fs_methods, settlement_methods):
+        logger.warning(notice)
+        print(f'Observación: {notice}')
     total = 2 * len(fs_methods) + pairs_count + 3 + int(generate_memory)
     completed = 0
 
@@ -101,21 +106,17 @@ def _execute(data: AnalysisInput, fs_methods: list[str], settlement_methods: lis
         advance()
         logger.info("LPI %s: %.3f–%.3f", name, lpi[-1]["cumulative_min"], lpi[-1]["cumulative_max"])
         print(f"Índice de potencial de licuefacción (LPI) — Iwasaki et al. (1984): {lpi[-1]['cumulative_min']:.3f}–{lpi[-1]['cumulative_max']:.3f} (FS: {method_label(name)}; intervalo por datos faltantes, no incertidumbre estadística)")
-    for name in settlement_methods:
-        if name=='tokimatsu-seed':
-            pairs=[('independiente',[])]
-        else:
-            pairs=[(f,rs) for f,rs in fs_groups.items() if f in DEPENDENCIES[name]]
-        for fs_name,rs in pairs:
-            stage(f"Calculando asentamientos: {method_label(name)} | {method_label(fs_name)}")
-            logger.info("Calculando asentamientos: %s | FS: %s", method_label(name), method_label(fs_name))
-            results=SETTLEMENT_METHODS[name](data,rs)
-            key=f'{name}_{fs_name}'
-            settlement_groups[key]=results
-            print_settlement(results,data)
-            plot_settlement(results,png_dir/f'settlement_{key}.png',water=data['water'])
-            export_results(results,csv_dir/f'settlement_{key}.csv')
-            advance()
+    for name, fs_name in pairs:
+        rs = fs_groups[fs_name] if fs_name != 'independiente' else []
+        stage(f"Calculando asentamientos: {method_label(name)} | {method_label(fs_name)}")
+        logger.info("Calculando asentamientos: %s | FS: %s", method_label(name), method_label(fs_name))
+        results=SETTLEMENT_METHODS[name](data,rs)
+        key=f'{name}_{fs_name}'
+        settlement_groups[key]=results
+        print_settlement(results,data)
+        plot_settlement(results,png_dir/f'settlement_{key}.png',water=data['water'])
+        export_results(results,csv_dir/f'settlement_{key}.csv')
+        advance()
     stage('Generando gráficos y tablas comparativas')
     if fs_groups:
         export_results([r for rs in fs_groups.values() for r in rs],csv_dir/'fs_todos.csv')
@@ -161,7 +162,7 @@ def _execute(data: AnalysisInput, fs_methods: list[str], settlement_methods: lis
 
 def main() -> None:
     if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1].startswith('-')):
-        raise SystemExit('Uso: uv run alf [directorio_de_resultados]')
+        raise SystemExit('Uso: uv run aqu [directorio_de_resultados]')
     destination = Path(sys.argv[1]) if len(sys.argv) == 2 else None
     fs = DEFAULT_FS.copy()
     settlements = DEFAULT_SETTLEMENT.copy()
@@ -175,9 +176,9 @@ def main() -> None:
     if destination is not None:
         run(example_case(), fs, settlements, destination)
     else:
-        with TemporaryDirectory(prefix='ALF-cli-') as directory:
+        with TemporaryDirectory(prefix='Aqu-cli-') as directory:
             run(example_case(), fs, settlements, Path(directory), generate_memory=False)
-        print('Corrida temporal eliminada. Para conservar los archivos y generar la memoria, indique un directorio al ejecutar ALF.')
+        print('Corrida temporal eliminada. Para conservar los archivos y generar la memoria, indique un directorio al ejecutar Aqu.')
 
 
 if __name__ == '__main__':

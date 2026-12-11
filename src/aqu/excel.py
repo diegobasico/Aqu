@@ -81,6 +81,31 @@ def worksheet_name(stem):
     return stem
 
 
+HEADER_ROW = 4
+DATA_ROW = HEADER_ROW + 1
+
+
+def worksheet_title(name, rows):
+    summaries = {'resumen_fs': 'Comparación de factores de seguridad',
+                 'resumen_asent_parcial': 'Comparación de asentamientos parciales',
+                 'resumen_asent_acumulado': 'Comparación de acumulados conocidos',
+                 'resumen_lpi': 'Comparación del índice de potencial de licuefacción (LPI)'}
+    if name in summaries:
+        return summaries[name]
+    if not rows:
+        return name
+    row = rows[0]
+    method = str(row.get('method', ''))
+    fs = str(row.get('fs_method', ''))
+    if name.startswith('fs_'):
+        return 'Resultados del factor de seguridad — ' + method_label(method)
+    if name.startswith('asent_'):
+        return 'Resultados de reconsolidación — ' + method_label(method + '_' + fs)
+    if name.startswith('lpi_'):
+        return 'Aportes al índice de potencial de licuefacción — ' + method_label(fs)
+    return method_label(method or name)
+
+
 def export_workbook(tables: Mapping[str, Table], path: Path) -> None:
     """Un libro por corrida; números reales y celdas vacías para None."""
     if not tables:
@@ -93,14 +118,18 @@ def export_workbook(tables: Mapping[str, Table], path: Path) -> None:
         rows = presentation_rows(tables[name])
         headers = list(dict.fromkeys(key for row in rows for key in row))
         sheet = workbook.create_sheet(name[:31])
-        sheet.append(headers)
+        sheet.cell(2, 1, worksheet_title(name, tables[name])).font = Font(bold=True, size=12, color='253F59')
+        sheet.row_dimensions[2].height = 24
+        if len(headers) > 1:
+            sheet.merge_cells(start_row=2, start_column=1, end_row=2, end_column=len(headers))
+        for i, header in enumerate(headers, 1):
+            sheet.cell(HEADER_ROW, i, header)
         for row in rows:
             sheet.append([row.get(key) for key in headers])
-        sheet.freeze_panes = 'D2' if len(headers) >= 4 else 'A2'
-        sheet.auto_filter.ref = sheet.dimensions
+        sheet.auto_filter.ref = f'A{HEADER_ROW}:{get_column_letter(len(headers))}{sheet.max_row}'
         sheet.sheet_view.showGridLines = False
         for i, header in enumerate(headers, 1):
-            cell = sheet.cell(1,i)
+            cell = sheet.cell(HEADER_ROW,i)
             cell.font = Font(bold=True, color='FFFFFF')
             cell.fill = PatternFill('solid', fgColor='253F59')
             cell.alignment = Alignment(wrap_text=True, vertical='center')
@@ -114,7 +143,7 @@ def export_workbook(tables: Mapping[str, Table], path: Path) -> None:
                 return max(map(len, str(value).splitlines()), default=0)
             width = max(len(header), *(content_width(row.get(header)) for row in rows), 9)
             sheet.column_dimensions[get_column_letter(i)].width = min(width + 3, 255)
-            for row_index in range(2, sheet.max_row + 1):
+            for row_index in range(DATA_ROW, sheet.max_row + 1):
                 cell = sheet.cell(row_index,i)
                 if header == column_label('layer_index') and isinstance(cell.value, int):
                     cell.number_format = '0'
@@ -122,10 +151,10 @@ def export_workbook(tables: Mapping[str, Table], path: Path) -> None:
                     cell.number_format = '0.0000'
                 elif isinstance(cell.value,str):
                     cell.alignment = Alignment(wrap_text=True, vertical='center')
-        sheet.row_dimensions[1].height = 48 if name.startswith('resumen_') else 32
-        for idx in range(2,sheet.max_row + 1):
+        sheet.row_dimensions[HEADER_ROW].height = 48 if name.startswith('resumen_') else 32
+        for idx in range(DATA_ROW,sheet.max_row + 1):
             sheet.row_dimensions[idx].height = max(16, min(110, 16 * max((1 + len(str(c.value)) // 42 for c in sheet[idx] if isinstance(c.value,str)), default=1)))
-        for idx, original in enumerate(tables[name], 2):
+        for idx, original in enumerate(tables[name], DATA_ROW):
             if name.startswith('resumen_'):
                 # Cada indicador corresponde exclusivamente a su propia serie.
                 marked = set()
@@ -147,12 +176,12 @@ def export_workbook(tables: Mapping[str, Table], path: Path) -> None:
             if original.get('cumulative_complete') is False:
                 for cell in sheet[idx]:
                     if headers[cell.column-1] == column_label('cumulative'):
-                        cell.comment = Comment('Acumulado incompleto: suma de aportes conocidos.', 'ALF')
+                        cell.comment = Comment('Acumulado incompleto: suma de aportes conocidos.', 'Aqu')
             for key, value in original.items():
                 if key.endswith(' completo') and value is False:
                     label = f'{method_label(key.removesuffix(" completo"))} — conocido (cm)'
                     if label in headers:
-                        sheet.cell(idx, headers.index(label)+1).comment = Comment('Acumulado incompleto.', 'ALF')
+                        sheet.cell(idx, headers.index(label)+1).comment = Comment('Acumulado incompleto.', 'Aqu')
         note = notes_for(tables[name])
         if name.startswith('resumen_'):
             note = GENERAL_NOTE + ' ' + ' '.join(dict.fromkeys(NOTES[k] for k in NOTES if any(k in h for r in tables[name] for h in r if h.endswith((' preliminar', ' completo')))))

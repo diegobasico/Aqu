@@ -86,13 +86,13 @@ def main():
         raise SystemExit('Construir en Windows x64 con Python x64.')
     os.chdir(ROOT)
     import PyInstaller.__main__
-    from alf import __version__
-    from alf.memorias import FORMULA_CACHE, formula_cache_key
-    from alf.memorias.formulas import STEPS
+    from aqu import __version__
+    from aqu.memorias import FORMULA_CACHE, formula_cache_key
+    from aqu.memorias.formulas import STEPS
     project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']
     version = project['version']
     if __version__ != version:
-        raise SystemExit('Metadatos de ALF desactualizados; ejecute uv sync --locked.')
+        raise SystemExit('Metadatos de Aqu desactualizados; ejecute uv sync --locked.')
     formulas = {f for steps in STEPS.values() for _, _, _, f in steps}
     missing = [f for f in formulas if not (FORMULA_CACHE / (formula_cache_key(f)+'.svg')).is_file()]
     if missing: raise SystemExit('SVG faltantes: ejecutar tools/prepare_formulas.py en desarrollo.')
@@ -100,24 +100,24 @@ def main():
     dlls = native_closure(args.msys2_prefix / 'bin')
     print(f'Dependencias nativas de WeasyPrint: {len(dlls)} DLL.')
     dist = ROOT / 'dist'; dist.mkdir(exist_ok=True)
-    archive = dist / f'ALF-{version}-windows-x64.zip'
+    archive = dist / f'Aqu-{version}-windows-x64.zip'
     checksum = archive.with_suffix('.zip.sha256')
     # Do not leave an old archive masquerading as this build if a later stage fails.
     archive.unlink(missing_ok=True); checksum.unlink(missing_ok=True)
-    icon = ROOT / 'src/alf/gui/assets/alf.ico'
+    icon = ROOT / 'src/aqu/gui/assets/aqu.ico'
     PyInstaller.__main__.run([
-        '--noconfirm', '--clean', '--onedir', '--windowed', '--noupx', '--name', 'ALF',
+        '--noconfirm', '--clean', '--onedir', '--windowed', '--noupx', '--name', 'Aqu',
         '--paths', str(ROOT / 'src'), '--distpath', str(dist), '--workpath', str(ROOT/'build'/'pyinstaller'),
         '--specpath', str(ROOT/'build'), '--runtime-hook', str(ROOT/'packaging'/'runtime_hook.py'),
-        '--add-data', f'{ROOT / "src/alf/memorias/assets"}:alf/memorias/assets',
-        '--add-data', f'{ROOT / "src/alf/gui/assets"}:alf/gui/assets',
-        '--icon', str(icon), '--copy-metadata', 'alf',
+        '--add-data', f'{ROOT / "src/aqu/memorias/assets"}:aqu/memorias/assets',
+        '--add-data', f'{ROOT / "src/aqu/gui/assets"}:aqu/gui/assets',
+        '--icon', str(icon), '--copy-metadata', 'aqu',
         '--collect-data', 'weasyprint', '--copy-metadata', 'weasyprint', '--hidden-import', '_cffi_backend',
         '--hidden-import', 'matplotlib.backends.backend_agg', '--hidden-import', 'matplotlib.backends.backend_pdf',
         '--exclude-module', 'pymupdf', '--exclude-module', 'fitz', '--exclude-module', 'tkinter',
         str(ROOT/'packaging'/'launcher.py'),
     ])
-    bundle = dist/'ALF'; native = bundle/'_internal'/'alf_native'; native.mkdir(parents=True, exist_ok=True)
+    bundle = dist/'Aqu'; native = bundle/'_internal'/'aqu_native'; native.mkdir(parents=True, exist_ok=True)
     for path in dlls: shutil.copy2(path, native/path.name)
     if any(p.name.lower() == 'papers' for p in bundle.rglob('*') if p.is_dir()):
         raise RuntimeError('El bundle contiene papers/; revisar la configuración.')
@@ -145,12 +145,12 @@ def main():
     env['PATH'] = os.pathsep.join(map(str, (system/'System32', system)))
     for key in ('PYTHONPATH','PYTHONHOME','WEASYPRINT_DLL_DIRECTORIES','FONTCONFIG_FILE','FONTCONFIG_PATH'):
         env.pop(key, None)
-    process = subprocess.run([str(bundle/'ALF.exe'), '--self-test', str(report)], cwd=smoke, env=env, timeout=600)
+    process = subprocess.run([str(bundle/'Aqu.exe'), '--self-test', str(report)], cwd=smoke, env=env, timeout=600)
     if process.returncode or not report.is_file() or not json.loads(report.read_text(encoding='utf-8')).get('ok'):
-        raise RuntimeError(f'La prueba del ejecutable falló. Consulte {report} y %LOCALAPPDATA%\\ALF\\startup.log.')
+        raise RuntimeError(f'La prueba del ejecutable falló. Consulte {report} y %LOCALAPPDATA%\\Aqu\\startup.log.')
     with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for path in sorted(bundle.rglob('*')):
-            if path.is_file(): z.write(path, Path('ALF') / path.relative_to(bundle))
+            if path.is_file(): z.write(path, Path('Aqu') / path.relative_to(bundle))
     with archive.open('rb') as handle:
         digest = hashlib.file_digest(handle, 'sha256').hexdigest()
     checksum.write_text(f'{digest}  {archive.name}\n', encoding='ascii')

@@ -5,7 +5,7 @@ import sys
 from shutil import get_terminal_size
 from textwrap import wrap
 
-from .compatibility import toggle_error
+from .compatibility import toggle_error, selection_notices, selected_methods
 
 
 def _read_key() -> str:
@@ -59,6 +59,9 @@ def selector_lines(
     if reasons:
         lines.extend(('', 'Observaciones'))
         lines.extend(f'{i}. {reason}' for i, reason in enumerate(reasons, 1))
+    notices = selection_notices(*selected_methods(selected))
+    if notices:
+        lines.extend(('', 'Compatibilidad de métodos', *notices))
     return lines
 
 

@@ -10,7 +10,7 @@ import traceback
 
 
 def local_dir():
-    return Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local') / 'ALF'
+    return Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local') / 'Aqu'
 
 
 def self_test(report: Path) -> int:
@@ -19,18 +19,18 @@ def self_test(report: Path) -> int:
     try:
         from PySide6.QtWidgets import QApplication
         from PySide6.QtGui import QPixmap
-        from alf import __version__
-        from alf.gui.window import MainWindow, ResultsWindow, configure_application
-        from alf.main import run
-        from alf.data import example_case
-        from alf.memorias import generate
-        from alf.gui.exports import export_table
+        from aqu import __version__
+        from aqu.gui.window import MainWindow, ResultsWindow, configure_application
+        from aqu.main import run
+        from aqu.data import example_case
+        from aqu.memorias import generate
+        from aqu.gui.exports import export_table
         from openpyxl import load_workbook
-        app = QApplication(['ALF self-test'])
+        app = QApplication(['Aqu self-test'])
         configure_application(app)
         if __version__ == 'desarrollo' or app.applicationVersion() != __version__ or app.windowIcon().isNull():
-            raise RuntimeError('No se incluyeron correctamente los metadatos o el icono de ALF.')
-        with TemporaryDirectory(prefix='ALF-smoke-', ignore_cleanup_errors=True) as session:
+            raise RuntimeError('No se incluyeron correctamente los metadatos o el icono de Aqu.')
+        with TemporaryDirectory(prefix='Aqu-smoke-', ignore_cleanup_errors=True) as session:
             session_root = Path(session)
             window = MainWindow(session_root)
             workspace = TemporaryDirectory(prefix='corrida-', dir=session_root, ignore_cleanup_errors=True)
@@ -86,14 +86,14 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == '--self-test':
         return self_test(Path(sys.argv[2]).resolve())
     try:
-        from alf.gui import main as launch
+        from aqu.gui import main as launch
         launch()
     except Exception:
-        logging.exception('Error de inicio de ALF')
+        logging.exception('Error de inicio de Aqu')
         try:
             from PySide6.QtWidgets import QApplication, QMessageBox
             app = QApplication.instance() or QApplication([])
-            QMessageBox.critical(None, 'ALF', f'No se pudo iniciar ALF. Consulte {log}.')
+            QMessageBox.critical(None, 'Aqu', f'No se pudo iniciar Aqu. Consulte {log}.')
         except Exception:
             pass
         return 1

@@ -6,13 +6,13 @@ from importlib.metadata import version, PackageNotFoundError
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from alf.data import example_case
-from alf.gui.inputs import COLUMNS, build_input, paste_cells
-from alf.memorias import FORMULA_CACHE, formula_cache_key, render_formulas
-from alf.memorias.formulas import STEPS
-from alf.excel import worksheet_name
-from alf.gui.exports import validate_export_destination, export_table
-from alf.main import main
+from aqu.data import example_case
+from aqu.gui.inputs import COLUMNS, build_input, paste_cells
+from aqu.memorias import FORMULA_CACHE, formula_cache_key, render_formulas
+from aqu.memorias.formulas import STEPS
+from aqu.excel import worksheet_name
+from aqu.gui.exports import validate_export_destination, export_table
+from aqu.main import main
 
 
 class CleanupTests(unittest.TestCase):
@@ -36,7 +36,7 @@ class CleanupTests(unittest.TestCase):
             paste_cells(rows, 0, len(COLUMNS), '1')
 
     def test_temporary_cli_workspace(self):
-        with patch('sys.argv', ['alf']), patch('sys.stdin.isatty', return_value=False), patch('alf.main.run') as run, redirect_stdout(StringIO()):
+        with patch('sys.argv', ['aqu']), patch('sys.stdin.isatty', return_value=False), patch('aqu.main.run') as run, redirect_stdout(StringIO()):
             def fake_run(data, fs, settlements, root, **kwargs):
                 self.assertTrue(root.is_dir())
                 (root/'result.csv').write_text('data')
@@ -48,7 +48,7 @@ class CleanupTests(unittest.TestCase):
             self.assertFalse(root.exists())
 
     def test_cli_explicit_destination(self):
-        with TemporaryDirectory() as tmp, patch('sys.argv', ['alf', tmp]), patch('sys.stdin.isatty', return_value=False), patch('alf.main.run') as run:
+        with TemporaryDirectory() as tmp, patch('sys.argv', ['aqu', tmp]), patch('sys.stdin.isatty', return_value=False), patch('aqu.main.run') as run:
             main()
             self.assertEqual(run.call_args.args[3], Path(tmp))
             self.assertNotIn('generate_memory', run.call_args.kwargs)

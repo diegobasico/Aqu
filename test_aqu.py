@@ -4,14 +4,14 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from alf.data import example_case
-from alf.plots import fs_figure, settlement_figure
-from alf.report import export_results, settlement_bands
-from alf.safety_factor.youd import youd
-from alf.settlement.ishihara_yoshimine import ishihara_yoshimine, reconsolidation
+from aqu.data import example_case
+from aqu.plots import fs_figure, settlement_figure
+from aqu.report import export_results, settlement_bands
+from aqu.safety_factor.youd import youd
+from aqu.settlement.ishihara_yoshimine import ishihara_yoshimine, reconsolidation
 
 
-class ALFTests(unittest.TestCase):
+class AquTests(unittest.TestCase):
     def test_base_unchanged(self) -> None:
         rows = youd(example_case())
         self.assertEqual(len(rows), 20)
@@ -115,19 +115,23 @@ class ALFTests(unittest.TestCase):
         self.assertEqual('Sin FS', settlements[18]['observation'])
 
     def test_compatibility(self) -> None:
-        from alf.compatibility import selection_error, toggle_error
+        from aqu.compatibility import selection_error, toggle_error, selection_notices, settlement_pairs
         self.assertIsNone(selection_error(['youd','boulanger-idriss-2014'], ['ishihara-yoshimine']))
-        self.assertIsNotNone(selection_error(['youd','tokimatsu-yoshimi-1983'], ['ishihara-yoshimine']))
+        self.assertIsNone(selection_error(['youd','tokimatsu-yoshimi-1983'], ['ishihara-yoshimine']))
+        self.assertIsNotNone(selection_error(['tokimatsu-yoshimi-1983'], ['ishihara-yoshimine']))
+        self.assertTrue(selection_notices(['youd','tokimatsu-yoshimi-1983'], ['ishihara-yoshimine']))
+        self.assertFalse(selection_notices(['youd'], ['ishihara-yoshimine']))
+        self.assertEqual(settlement_pairs(['youd','boulanger-idriss-2014','tokimatsu-yoshimi-1983'], ['ishihara-yoshimine','tokimatsu-seed']), [('ishihara-yoshimine','youd'), ('ishihara-yoshimine','boulanger-idriss-2014'), ('tokimatsu-seed','independiente')])
         self.assertIsNone(selection_error(['tokimatsu-yoshimi-1983'], ['tokimatsu-seed']))
         self.assertIsNone(selection_error([], ['tokimatsu-seed']))
         self.assertIsNotNone(toggle_error('fs:youd', {'fs:youd','s:ishihara-yoshimine'}))
-        self.assertIsNotNone(toggle_error('fs:tokimatsu-yoshimi-1983', {'fs:youd','s:ishihara-yoshimine'}))
+        self.assertIsNone(toggle_error('fs:tokimatsu-yoshimi-1983', {'fs:youd','s:ishihara-yoshimine'}))
         self.assertIsNone(toggle_error('s:ishihara-yoshimine', {'fs:youd','s:ishihara-yoshimine'}))
 
     def test_added_methods(self) -> None:
-        from alf.safety_factor import METHODS
-        from alf.indices import iwasaki_lpi
-        from alf.settlement.tokimatsu_seed import tokimatsu_seed
+        from aqu.safety_factor import METHODS
+        from aqu.indices import iwasaki_lpi
+        from aqu.settlement.tokimatsu_seed import tokimatsu_seed
         data = example_case()
         for name, method in METHODS.items():
             rows = method(data)
@@ -151,23 +155,26 @@ class ALFTests(unittest.TestCase):
 
 
     def test_selector_observations(self) -> None:
-        from alf.selector import selector_lines
+        from aqu.selector import selector_lines
         options = [('fs:youd', 'youd'), ('fs:tokimatsu-yoshimi-1983', 'tokimatsu-yoshimi-1983'),
                    ('s:ishihara-yoshimine', 'ishihara-yoshimine'), ('s:tokimatsu-seed', 'tokimatsu-seed')]
         default = {'fs:youd', 's:ishihara-yoshimine'}
         lines = selector_lines(options, default, 0)
         self.assertIn('Observaciones', lines)
         self.assertTrue(any('al menos un cálculo de FS' in line for line in lines))
-        self.assertTrue(any('normalización SPT distinta' in line for line in lines))
+        self.assertFalse(any('normalización SPT distinta' in line for line in lines))
+        mixed = selector_lines(options, default | {'fs:tokimatsu-yoshimi-1983'}, 0)
+        self.assertIn('Compatibilidad de métodos', mixed)
+        self.assertTrue(any('Se omite Tokimatsu y Yoshimi' in line for line in mixed))
         self.assertNotIn('Observaciones', selector_lines(options, {'fs:youd'}, 0))
         self.assertTrue(any('[-]' in line and 'ishihara-yoshimine' in line for line in selector_lines(options, {'fs:tokimatsu-yoshimi-1983'}, 0)))
 
     def test_public_headers_roundtrip(self):
-        from alf.presentation import HEADERS, internal_headers
-        from alf.report import presentation_rows
-        from alf.safety_factor import METHODS
-        from alf.indices import iwasaki_lpi
-        from alf.memorias import read_csv
+        from aqu.presentation import HEADERS, internal_headers
+        from aqu.report import presentation_rows
+        from aqu.safety_factor import METHODS
+        from aqu.indices import iwasaki_lpi
+        from aqu.memorias import read_csv
         import csv
         data = example_case()
         for fn in METHODS.values():
@@ -198,10 +205,10 @@ class ALFTests(unittest.TestCase):
     def test_workbook_and_comparison(self) -> None:
         import csv
         from openpyxl import load_workbook
-        from alf.excel import comparison_tables, worksheet_tables, export_workbook
-        from alf.plots import comparison_figure, settlement_comparison_figure
-        from alf.safety_factor import METHODS
-        from alf.indices import iwasaki_lpi
+        from aqu.excel import comparison_tables, worksheet_tables, export_workbook
+        from aqu.plots import comparison_figure, settlement_comparison_figure
+        from aqu.safety_factor import METHODS
+        from aqu.indices import iwasaki_lpi
         data = example_case()
         fs = {name: METHODS[name](data) for name in ('youd', 'boulanger-idriss-2014')}
         settlements = {f'ishihara-yoshimine_{name}': ishihara_yoshimine(data, rows) for name, rows in fs.items()}
@@ -213,32 +220,33 @@ class ALFTests(unittest.TestCase):
             workbook = load_workbook(path)
             self.assertEqual(workbook.sheetnames[:4], ['resumen_fs', 'resumen_asent_parcial', 'resumen_asent_acumulado', 'resumen_lpi'])
             sheet = workbook['fs_youd']
-            headers = [cell.value for cell in sheet[1]]
+            headers = [cell.value for cell in sheet[4]]
             self.assertIn('Referencia', headers)
             self.assertNotIn('source', headers)
             self.assertIn('Estrato', headers)
             self.assertNotIn('layer_id', headers)
-            self.assertIs(type(sheet.cell(2, headers.index('Estrato')+1).value), int)
-            self.assertEqual(sheet.cell(2, headers.index('Estrato')+1).number_format, '0')
+            self.assertIs(type(sheet.cell(5, headers.index('Estrato')+1).value), int)
+            self.assertEqual(sheet.cell(5, headers.index('Estrato')+1).number_format, '0')
             from openpyxl.utils import get_column_letter
             for index, header in enumerate(headers, 1):
                 self.assertGreaterEqual(sheet.column_dimensions[get_column_letter(index)].width, len(header))
-            self.assertIsNone(sheet.cell(20, headers.index('Factor de seguridad') + 1).value)
-            self.assertAlmostEqual(sheet.cell(4, headers.index('Factor de seguridad') + 1).value, fs['youd'][2]['fs'])
-            self.assertIsNotNone(workbook['resumen_asent_acumulado'].cell(21, 4).comment)
-            self.assertEqual(sheet.cell(13, 1).fill.fgColor.rgb[-6:], 'F4EBD8')
+            self.assertIsNone(sheet.cell(23, headers.index('Factor de seguridad') + 1).value)
+            self.assertAlmostEqual(sheet.cell(7, headers.index('Factor de seguridad') + 1).value, fs['youd'][2]['fs'])
+            self.assertIsNotNone(workbook['resumen_asent_acumulado'].cell(24, 4).comment)
+            self.assertEqual(sheet.cell(16, 1).fill.fgColor.rgb[-6:], 'F4EBD8')
             self.assertTrue(all(not isinstance(c.value, bool) for ws in workbook for row in ws for c in row))
-            self.assertFalse(any('preliminar' in str(c.value) for c in workbook['resumen_fs'][1]))
+            self.assertFalse(any('preliminar' in str(c.value) for c in workbook['resumen_fs'][4]))
             # 11–12 m: Youd tiene advertencia de confinamiento; BI2014 no.
             for name in ('resumen_fs', 'resumen_asent_parcial', 'resumen_asent_acumulado'):
                 summary = workbook[name]
-                self.assertEqual(summary.cell(13, 4).fill.fgColor.rgb[-6:], 'F4EBD8')
-                self.assertIsNone(summary.cell(13, 5).fill.patternType)
-                self.assertIsNone(summary.cell(13, 1).fill.patternType)
+                self.assertEqual(summary.cell(16, 4).fill.fgColor.rgb[-6:], 'F4EBD8')
+                self.assertIsNone(summary.cell(16, 5).fill.patternType)
+                self.assertIsNone(summary.cell(16, 1).fill.patternType)
             summary = workbook['resumen_lpi']
-            self.assertIsNone(summary.cell(2, 1).fill.patternType)
+            self.assertIsNone(summary.cell(5, 1).fill.patternType)
             for col in (2, 3):
-                self.assertEqual(summary.cell(2, col).fill.fgColor.rgb[-6:], 'F4EBD8')
+                self.assertEqual(summary.cell(5, col).fill.fgColor.rgb[-6:], 'F4EBD8')
+            self.assertTrue(all(ws.freeze_panes is None and ws['A2'].value and ws['A1'].value is None and ws['A3'].value is None for ws in workbook))
             workbook.close()
             csv_path = Path(tmp) / 'fs.csv'
             export_results(fs['youd'], csv_path)
@@ -261,13 +269,13 @@ class ALFTests(unittest.TestCase):
         from contextlib import redirect_stdout
         from unittest.mock import patch
         from openpyxl import load_workbook
-        from alf.main import run
-        from alf.indices import iwasaki_lpi
-        from alf.safety_factor import METHODS
-        methods = ['youd', 'boulanger-idriss-2014']
+        from aqu.main import run
+        from aqu.indices import iwasaki_lpi
+        from aqu.safety_factor import METHODS
+        methods = ['youd', 'boulanger-idriss-2014', 'tokimatsu-yoshimi-1983']
         with TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
-            with patch('alf.main.generate', side_effect=lambda path: path/'memoria'/'memoria.pdf') as generate:
-                folder = run(example_case(), methods, [], Path(tmp))
+            with patch('aqu.main.generate', side_effect=lambda path: path/'memoria'/'memoria.pdf') as generate:
+                folder = run(example_case(), methods, ['ishihara-yoshimine','tokimatsu-seed'], Path(tmp))
                 generate.assert_called_once_with(folder)
             for name in methods:
                 self.assertTrue((folder/'png'/f'lpi_iwasaki_{name}.png').is_file())
@@ -279,18 +287,21 @@ class ALFTests(unittest.TestCase):
             wb = load_workbook(folder/'excel'/'resultados.xlsx')
             self.assertIn('lpi_youd', wb.sheetnames)
             self.assertIn('lpi_boulanger-idriss-2014', wb.sheetnames)
+            self.assertIn('lpi_tokimatsu-yoshimi-1983', wb.sheetnames)
+            self.assertEqual({p.stem for p in (folder/'csv').glob('settlement_*.csv')}, {'settlement_ishihara-yoshimine_youd','settlement_ishihara-yoshimine_boulanger-idriss-2014','settlement_tokimatsu-seed_independiente'})
             wb.close()
-            log = (folder/'alf.log').read_text(encoding='utf-8')
-            self.assertEqual(log.count('Calculando índice de Iwasaki:'), 2)
+            log = (folder/'aqu.log').read_text(encoding='utf-8')
+            self.assertEqual(log.count('Calculando índice de Iwasaki:'), 3)
             self.assertIn('Corrida completada', log)
+            self.assertIn('Se omite Tokimatsu y Yoshimi', log)
 
     def test_run_settlement_only_has_no_lpi(self) -> None:
         import io
         from contextlib import redirect_stdout
         from unittest.mock import patch
-        from alf.main import run
+        from aqu.main import run
         with TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
-            with patch('alf.main.generate', side_effect=lambda path: path/'memoria'/'memoria.pdf'):
+            with patch('aqu.main.generate', side_effect=lambda path: path/'memoria'/'memoria.pdf'):
                 folder = run(example_case(), [], ['tokimatsu-seed'], Path(tmp))
             self.assertFalse(list((folder/'csv').glob('*lpi*')))
 
@@ -299,17 +310,17 @@ class ALFTests(unittest.TestCase):
         import io
         from contextlib import redirect_stdout
         from unittest.mock import patch
-        from alf.safety_factor import METHODS
-        from alf.selector import select_methods
-        from alf.compatibility import DEPENDENCIES
+        from aqu.safety_factor import METHODS
+        from aqu.selector import select_methods
+        from aqu.compatibility import DEPENDENCIES
         self.assertEqual(set(METHODS), {'youd', 'boulanger-idriss-2014', 'tokimatsu-yoshimi-1983'})
         self.assertEqual(DEPENDENCIES['ishihara-yoshimine'], {'youd', 'boulanger-idriss-2014'})
         options = [('fs:youd', 'Youd'), ('fs:boulanger-idriss-2014', 'BI2014'), ('fs:tokimatsu-yoshimi-1983', 'TY1983')]
-        with redirect_stdout(io.StringIO()), patch('alf.selector._read_key', side_effect=['j', 'j', 'k', ' ', '\r']):
+        with redirect_stdout(io.StringIO()), patch('aqu.selector._read_key', side_effect=['j', 'j', 'k', ' ', '\r']):
             self.assertEqual(select_methods(options, {'fs:youd'}), ['fs:youd', 'fs:boulanger-idriss-2014'])
 
     def test_ts_tabulation(self) -> None:
-        from alf.settlement.tokimatsu_seed_table import chart_strain, TABLE, STRAINS, REFERENCE_P6
+        from aqu.settlement.tokimatsu_seed_table import chart_strain, TABLE, STRAINS, REFERENCE_P6
         for csr, values in TABLE:
             for n, expected in zip(values, STRAINS, strict=True):
                 if n is not None:
@@ -330,8 +341,8 @@ class ALFTests(unittest.TestCase):
 
 
     def test_ts_completed_regions(self) -> None:
-        from alf.settlement.tokimatsu_seed_table import estimate_strain
-        from alf.settlement.tokimatsu_seed import tokimatsu_seed
+        from aqu.settlement.tokimatsu_seed_table import estimate_strain
+        from aqu.settlement.tokimatsu_seed import tokimatsu_seed
         for n,c,e in ((.7,.155,.1),(2.9,.21,.055),(6.8,.215,.032)):
             result = estimate_strain(n,c)
             self.assertIsNotNone(result)
@@ -350,7 +361,7 @@ class ALFTests(unittest.TestCase):
         self.assertFalse(any(r['state']=='preliminary' for r in rows))
 
     def test_formula_steps_have_references(self) -> None:
-        from alf.memorias.formulas import REFERENCES, STEPS
+        from aqu.memorias.formulas import REFERENCES, STEPS
         self.assertEqual(set(REFERENCES), set(STEPS))
         for steps in STEPS.values():
             self.assertTrue(steps)
@@ -360,7 +371,7 @@ class ALFTests(unittest.TestCase):
     def test_report_numbered_tables_and_figures(self) -> None:
         import re
         from jinja2 import Environment, FileSystemLoader
-        from alf.memorias import ASSETS
+        from aqu.memorias import ASSETS
         table = dict(title="Resultados", html="<table></table>")
         sections = [dict(title=name, description="Método", reference="Referencia",
                          steps=[dict(title="Ecuación", application="Aplicación", image="formula.svg", reference="Ref")],
@@ -375,8 +386,47 @@ class ALFTests(unittest.TestCase):
         self.assertIn("Figura 2. Perfil de resultados — Boulanger e Idriss (2014)", html)
         self.assertIn("Figura 3. Comparación", html)
 
+    def test_general_methodology_and_susceptibility(self):
+        from jinja2 import Environment, FileSystemLoader
+        from aqu.memorias import ASSETS, methodology_summary, formula_display_width
+        from aqu.memorias.formulas import STEPS
+        fs = ['youd', 'boulanger-idriss-2014', 'tokimatsu-yoshimi-1983']
+        settlements = ['ishihara-yoshimine', 'tokimatsu-seed']
+        summary = methodology_summary(fs, settlements)
+        self.assertEqual(len(summary['pairs']), 3)
+        self.assertTrue(summary['notices'])
+        self.assertTrue(all('Tokimatsu y Yoshimi' not in f for _, f in summary['pairs']))
+        template = Environment(loader=FileSystemLoader(ASSETS)).get_template('memoria.html')
+        html = template.render(methodology=summary, parameters=[], profile='', notation=[], sections=[], summaries=[], comparisons=[], exclusions=[dict(method='Test', intervals='9–10', status='Excluido', reason='CL', reference='Referencia')])
+        self.assertLess(html.index('1.4. Métodos'), html.index('1.5. Susceptibilidad'))
+        self.assertLess(html.index('Se omite Tokimatsu y Yoshimi'), html.index('1.5. Susceptibilidad'))
+        self.assertIn('1.6. Notación', html)
+        self.assertIn('Justificación de intervalos excluidos o sin estimación por método', html)
+        self.assertNotIn('Evidencia de laboratorio', html)
+        self.assertNotIn('Aqu', html)
+        for steps in STEPS.values():
+            for *_, f in steps:
+                self.assertGreater(formula_display_width(f), 0)
+        only_ts = methodology_summary([], ['tokimatsu-seed'])
+        self.assertFalse(only_ts['notices'])
+        self.assertEqual(only_ts['pairs'], [('Tokimatsu y Seed (1987)', 'Cálculo independiente del FS')])
+
+    def test_susceptibility_exclusions(self):
+        from aqu.memorias.susceptibility import applicability_rows
+        from aqu.memorias import read_csv
+        from aqu.report import export_results
+        from aqu.settlement.tokimatsu_seed import tokimatsu_seed
+        data = example_case()
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/'settlement_tokimatsu-seed_independiente.csv'
+            export_results(tokimatsu_seed(data, []), path)
+            rows = applicability_rows('Tokimatsu y Seed', 'tokimatsu-seed', read_csv(path))
+            self.assertTrue(any('FC > 5' in r['reason'] and '4–5' in r['intervals'] and r['status']=='Sin estimar' for r in rows))
+            self.assertTrue(any('Boulanger e Idriss (2006)' in r['reference'] and '9–10' in r['intervals'] for r in rows))
+            self.assertTrue(any('no saturado' in r['reason'] and '0–1' in r['intervals'] for r in rows))
+
     def test_comparison_cell_shading_html(self) -> None:
-        from alf.memorias import table_html, fields
+        from aqu.memorias import table_html, fields
         rows = [{'z': 11, 'a': .243, 'b': .279, 'c': None,
                  '_preliminary_columns': {'a', 'c'}, 'state': 'preliminary'}]
         html = table_html(rows, fields('z', 'a', 'b', 'c'), summary=True)

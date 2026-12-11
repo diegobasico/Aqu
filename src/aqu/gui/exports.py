@@ -3,14 +3,14 @@ from html import escape
 from math import isfinite
 from pathlib import Path
 import shutil
-from ..excel import worksheet_name
+from ..excel import worksheet_name, HEADER_ROW, DATA_ROW
 
 
 def validate_export_destination(path: Path, workspace: Path) -> Path:
     """No permitir exportaciones dentro del espacio temporal de la sesión."""
     destination = path.resolve()
     if destination.is_relative_to(workspace.resolve()):
-        raise ValueError("El destino pertenece a los archivos temporales de ALF. Seleccione otra carpeta para conservar la exportación.")
+        raise ValueError("El destino pertenece a los archivos temporales de Aqu. Seleccione otra carpeta para conservar la exportación.")
     return destination
 
 
@@ -44,17 +44,21 @@ def export_table(source, destination, title, headers, rows, shades):
         try:
             original = workbook[worksheet_name(source.stem)[:31]]
             out = Workbook(); sheet = out.active; sheet.title = original.title
-            for row in original.iter_rows(min_row=1,max_row=len(rows)+1,max_col=len(headers)):
+            # Copiar también títulos, notas, combinaciones de celdas y comentarios.
+            for row in original.iter_rows():
                 for cell in row:
-                    dest = sheet.cell(cell.row,cell.column,cell.value)
+                    dest = sheet.cell(cell.row, cell.column, cell.value)
                     dest.font=copy(cell.font); dest.fill=copy(cell.fill); dest.alignment=copy(cell.alignment)
                     dest.number_format=cell.number_format; dest.border=copy(cell.border)
                     if cell.comment: dest.comment=copy(cell.comment)
-            for idx in range(1,len(headers)+1):
-                key=get_column_letter(idx); sheet.column_dimensions[key].width=original.column_dimensions[key].width
-            for idx in range(1,len(rows)+2):
-                sheet.row_dimensions[idx].height=original.row_dimensions[idx].height
-            sheet.freeze_panes='A2'; sheet.auto_filter.ref=sheet.dimensions
+            for merged in original.merged_cells.ranges:
+                sheet.merge_cells(str(merged))
+            for key, dim in original.column_dimensions.items():
+                sheet.column_dimensions[key].width=dim.width
+            for idx, dim in original.row_dimensions.items():
+                sheet.row_dimensions[idx].height=dim.height
+            sheet.sheet_view.showGridLines = False
+            sheet.auto_filter.ref=original.auto_filter.ref
             out.save(destination)
         finally:
             workbook.close()

@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import hashlib
+from xml.etree import ElementTree
 from html import escape
 from pathlib import Path
 import shutil
@@ -13,6 +14,8 @@ from ..presentation import method_label, NOTES, GENERAL_NOTE, column_label, inte
 from ..report import LPI_HEADERS
 from .formulas import REFERENCES, DESCRIPTIONS, ASSUMPTIONS, STEPS
 from .notation import NOTATION
+from .susceptibility import applicability_rows
+from ..compatibility import settlement_pairs, selection_notices, IY, IY_TY_REFERENCE
 
 ASSETS = Path(__file__).resolve().parent / 'assets'
 
@@ -21,7 +24,7 @@ FORMULA_CACHE = ASSETS / 'formulas'
 
 
 def formula_cache_key(formula: str) -> str:
-    return hashlib.sha256(('alf-formula-svg-v1:12pt\n' + formula).encode('utf-8')).hexdigest()
+    return hashlib.sha256(('formula-svg-v1:12pt\n' + formula).encode('utf-8')).hexdigest()
 
 
 def render_formulas(formulas: list[str], folder: Path) -> dict[str, str]:
@@ -84,12 +87,34 @@ def make_table(title, rows, columns, *, summary=False):
     return {'title':title,'html':table_html(rows,[c for c in columns if any(r.get(c[0]) not in (None,'') for r in rows)], summary=summary)}
 
 
+def formula_display_width(formula: str) -> float:
+    """Escala uniforme del SVG sin alterar el recurso vectorial original."""
+    root = ElementTree.parse(FORMULA_CACHE / (formula_cache_key(formula) + '.svg')).getroot()
+    _, _, width, height = map(float, root.attrib['viewBox'].split())
+    return round(0.85 * min(width, 176 * 72 / 25.4, 54 * 72 / 25.4 * width / height), 3)
+
+
+def methodology_summary(fs, settlements):
+    """Describir las selecciones y las combinaciones efectivamente permitidas."""
+    pairs = settlement_pairs(fs, settlements)
+    return dict(
+        fs=[method_label(key) for key in fs],
+        pairs=[(method_label(key), method_label(f) if f != 'independiente' else 'Cálculo independiente del FS') for key, f in pairs],
+        iy=IY in settlements,
+        youd_iy=(IY, 'youd') in pairs,
+        notices=selection_notices(fs, settlements),
+        reference=IY_TY_REFERENCE,
+    )
+
+
 def generate(run: Path, *, progress: ProgressCallback | None = None) -> Path:
     from jinja2 import Environment, FileSystemLoader, select_autoescape
     from weasyprint import HTML
     notify(progress, 0, 'Leyendo resultados y preparando memoria')
     run = run.resolve()
-    data = json.loads((run/'entrada.json').read_text(encoding='utf-8'))['data']
+    inputs = json.loads((run/'entrada.json').read_text(encoding='utf-8'))
+    data = inputs['data']
+    methodology = methodology_summary(inputs.get('fs', []), inputs.get('settlement', []))
     out = run/'memoria'
     out.mkdir(exist_ok=True)
     (out/'assets').mkdir(exist_ok=True)
@@ -98,6 +123,7 @@ def generate(run: Path, *, progress: ProgressCallback | None = None) -> Path:
     csv_dir, png_dir = run/'csv', run/'png'
     sections = []
     all_formulas = []
+    exclusions = []
     for path in sorted(csv_dir.glob('*.csv')):
         stem = path.stem
         if stem in {'fs_todos','asentamientos_todos','resultados_todos'} or stem.startswith(('resumen_', 'lpi_iwasaki_')): continue
@@ -113,6 +139,8 @@ def generate(run: Path, *, progress: ProgressCallback | None = None) -> Path:
         formulas = [f for _, _, _, f in steps]
         description = DESCRIPTIONS[key]
         rows = read_csv(path)
+        if key != 'iwasaki-1984-lpi':
+            exclusions.extend(applicability_rows(title, key, rows))
         # Tokimatsu–Yoshimi usa su propia corrección; no atribuirle N60 NCEER.
         if stem.startswith('fs_'):
             tables = [make_table('Correcciones del SPT',rows,FS_CORR),make_table('Resultados del factor de seguridad',rows,FS_RESULT)]
@@ -164,7 +192,7 @@ def generate(run: Path, *, progress: ProgressCallback | None = None) -> Path:
     notify(progress, 25, 'Preparando formulaciones vectoriales')
     svg = render_formulas(all_formulas,out/'formulas')
     for section in sections:
-        section['steps'] = [dict(title=t, application=a, reference=r, image=svg[f]) for t,a,r,f in section['steps']]
+        section['steps'] = [dict(title=t, application=a, reference=r, image=svg[f], width_pt=formula_display_width(f)) for t,a,r,f in section['steps']]
     notify(progress, 50, 'Preparando tablas comparativas')
     names = {'resumen_fs':'Comparación de factores de seguridad','resumen_asent_parcial':'Comparación de asentamientos parciales','resumen_asent_acumulado':'Comparación de acumulados conocidos','resumen_lpi':'Comparación del LPI'}
     summaries = []
@@ -223,7 +251,7 @@ def generate(run: Path, *, progress: ProgressCallback | None = None) -> Path:
     criteria=fs_criteria(data)
     profile = table_html(data['layers'],BASE+fields(('n','N',1),('fc','FC (%)',1),('gamma_nat','γnat (kN/m³)',1),('gamma_sat','γsat (kN/m³)',1)))
     env = Environment(loader=FileSystemLoader(ASSETS),autoescape=select_autoescape(['html']))
-    html = env.get_template('memoria.html').render(run=run.name,parameters=params,general=general,criteria=criteria,profile=profile,notation=NOTATION,sections=sections,summaries=summaries,comparisons=comparisons)
+    html = env.get_template('memoria.html').render(run=run.name,parameters=params,general=general,criteria=criteria,profile=profile,notation=NOTATION,methodology=methodology,exclusions=exclusions,sections=sections,summaries=summaries,comparisons=comparisons)
     path = out/'memoria.html'; path.write_text(html,encoding='utf-8')
     notify(progress, 75, 'Renderizando memoria PDF')
     pdf = out/'memoria.pdf'; HTML(filename=str(path)).write_pdf(pdf)
@@ -235,5 +263,5 @@ def cli() -> None:
     parser = argparse.ArgumentParser(description='Generar memoria de una corrida existente.')
     parser.add_argument('run',type=Path,help='Directorio de una corrida guardada explícitamente')
     args = parser.parse_args()
-    if not (args.run/'entrada.json').is_file(): parser.error('El directorio no contiene una corrida de ALF (entrada.json).')
+    if not (args.run/'entrada.json').is_file(): parser.error('El directorio no contiene una corrida de Aqu (entrada.json).')
     print(f'Memoria: {generate(args.run)}')

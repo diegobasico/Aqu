@@ -93,7 +93,8 @@ class Grid(QTableView):
         header = self.horizontalHeader()
         header.setStretchLastSection(False)
         header.setResizeContentsPrecision(-1)  # Todas las filas, no solo las visibles.
-        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.resizeColumnsToContents()
         if model.editable:
             self.setItemDelegateForColumn(2, SoilDelegate(self))
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)

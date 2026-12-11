@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 import tomllib
 from PIL import Image
-from alf import __version__
+from aqu import __version__
 
 ROOT = Path(__file__).resolve().parent
 
@@ -13,10 +13,10 @@ class ReleaseTests(unittest.TestCase):
     def test_version_source(self):
         project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
         lock = tomllib.loads((ROOT / 'uv.lock').read_text(encoding='utf-8'))
-        locked_version = next(p['version'] for p in lock['package'] if p['name'] == 'alf')
+        locked_version = next(p['version'] for p in lock['package'] if p['name'] == 'aqu')
         self.assertEqual(project['project']['version'], locked_version)
         try:
-            installed = version('alf')
+            installed = version('aqu')
         except PackageNotFoundError:
             self.assertEqual(__version__, 'desarrollo')
         else:
@@ -24,9 +24,9 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(installed, locked_version)
 
     def test_icon_resource(self):
-        assets = ROOT / 'src' / 'alf' / 'gui' / 'assets'
-        self.assertTrue((assets / 'alf.svg').is_file())
-        with Image.open(assets / 'alf.ico') as image:
+        assets = ROOT / 'src' / 'aqu' / 'gui' / 'assets'
+        self.assertTrue((assets / 'aqu.svg').is_file())
+        with Image.open(assets / 'aqu.ico') as image:
             self.assertEqual(image.format, 'ICO')
             self.assertTrue({(16, 16), (32, 32), (48, 48), (256, 256)} <= image.ico.sizes())
 

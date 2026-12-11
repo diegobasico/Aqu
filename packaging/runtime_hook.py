@@ -5,15 +5,15 @@ import sys
 from xml.sax.saxutils import escape
 
 root = Path(sys._MEIPASS)
-native = root / 'alf_native'
-local = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local') / 'ALF'
+native = root / 'aqu_native'
+local = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local') / 'Aqu'
 cache = local / 'cache'
 cache.mkdir(parents=True, exist_ok=True)
 os.environ['MPLCONFIGDIR'] = str(cache / 'matplotlib')
 os.environ['MPLBACKEND'] = 'Agg'
 # WeasyPrint skips its usual os.add_dll_directory calls in frozen mode.
 # Keep the handles alive until process exit.
-sys._alf_dll_handles = [os.add_dll_directory(str(native))]
+sys._aqu_dll_handles = [os.add_dll_directory(str(native))]
 os.environ['WEASYPRINT_DLL_DIRECTORIES'] = str(native)
 # Fontconfig must not depend on the developer's MSYS2 configuration or cache.
 fonts = Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Fonts'

@@ -4,8 +4,8 @@ import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
-from alf.memorias import FORMULA_CACHE, formula_cache_key
-from alf.memorias.formulas import STEPS
+from aqu.memorias import FORMULA_CACHE, formula_cache_key
+from aqu.memorias.formulas import STEPS
 
 def render_formulas(formulas: list[str], folder: Path) -> dict[str, str]:
     """Mismo flujo de muros: LuaLaTeX, PDF multipágina y SVG vectorial MuPDF."""

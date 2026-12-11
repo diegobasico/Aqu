@@ -1,17 +1,17 @@
 [project]
-name = "alf"
-version = "1.1.4"
-description = "ALF — Análisis de licuefacción y asentamientos por reconsolidación"
+name = "aqu"
+version = "1.2.1"
+description = "Aqu — Análisis de licuefacción y asentamientos por reconsolidación"
 requires-python = ">=3.12"
 dependencies = ["matplotlib>=3.8", "openpyxl>=3.1,<4", "jinja2>=3.1,<4", "weasyprint>=62", "PySide6-Essentials>=6.8,<7"]
 
 [project.urls]
-Repository = "https://github.com/diegobasico/ALF"
-Releases = "https://github.com/diegobasico/ALF/releases"
+Repository = "https://github.com/diegobasico/Aqu"
+Releases = "https://github.com/diegobasico/Aqu/releases"
 
 [project.scripts]
-alf = "alf.main:main"
-alf-gui = "alf.gui:main"
+aqu = "aqu.main:main"
+aqu-gui = "aqu.gui:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -21,5 +21,5 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"alf.memorias" = ["assets/*.html", "assets/*.css", "assets/formulas/*.svg"]
-"alf.gui" = ["assets/*.svg", "assets/*.ico"]
+"aqu.memorias" = ["assets/*.html", "assets/*.css", "assets/formulas/*.svg"]
+"aqu.gui" = ["assets/*.svg", "assets/*.ico"]

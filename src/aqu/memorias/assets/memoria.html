@@ -1,0 +1,70 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Memoria de cálculo</title><link rel="stylesheet" href="assets/estilo.css"><body>
+{% set numbering = namespace(tables=0, figures=0) %}
+{% macro table_caption(title) -%}
+{% set numbering.tables = numbering.tables + 1 %}
+<h3 class="table-caption">Tabla {{ numbering.tables }}. {{ title }}</h3>
+{%- endmacro %}
+{% macro plot_figure(path, title) -%}
+{% set numbering.figures = numbering.figures + 1 %}
+<figure class="result-figure"><img src="{{ path }}" alt="{{ title }}"><figcaption>Figura {{ numbering.figures }}. {{ title }}</figcaption></figure>
+{%- endmacro %}
+{% macro table_notes(table) -%}
+<aside class="table-notes">
+<div class="legend-row"><span class="legend-swatch"></span><span>Estimación preliminar{% if table.summary %} (solo celdas del método afectado){% endif %}.</span></div>
+<div class="legend-row"><span class="legend-dash">—</span><span>Valor no disponible o no aplicable.</span></div>
+{% if table.note %}<p class="note table-context">{{ table.note }}</p>{% endif %}
+</aside>
+{%- endmacro %}
+<h1>Memoria de cálculo</h1><p class="subtitle">Evaluación de licuefacción y asentamientos postsísmicos</p>
+<h2>Datos e hipótesis</h2>
+<h3>1.1. Datos generales</h3>
+{{ table_caption("Identificación del proyecto") }}
+<table><tbody>{% for k,v in general %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</tbody></table>
+<h3>1.2. Parámetros de análisis</h3>
+{{ table_caption("Parámetros sísmicos, geotécnicos e hipótesis de análisis") }}
+<table><tbody>{% for k,v in parameters %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</tbody></table>
+{{ table_caption("Criterios de interpretación del factor de seguridad") }}
+<table><thead><tr><th>Factor de seguridad</th><th>Interpretación</th></tr></thead><tbody>{% for k,v in criteria %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</tbody></table>
+<p class="reference">La condición marginal es un criterio de interpretación, no un límite normativo universal. El LPI conserva FS = 1 como umbral propio.</p>
+<h3>1.3. Perfil estratigráfico y ensayos SPT</h3>
+{{ table_caption("Datos de los estratos y ensayos SPT") }}
+{{ profile | safe }}
+<h3>1.4. Métodos de análisis y compatibilidad</h3>
+{% if methodology %}
+<h4>Evaluación del desencadenamiento de licuefacción</h4>
+{% if methodology.fs %}<ul class="method-list">{% for name in methodology.fs %}<li>{{ name }}</li>{% endfor %}</ul>{% else %}<p>No se ha seleccionado un método de factor de seguridad.</p>{% endif %}
+<h4>Estimación de asentamientos por reconsolidación</h4>
+{% if methodology.pairs %}<ul class="method-list">{% for method, fs in methodology.pairs %}<li>{{ method }} — {{ fs }}</li>{% endfor %}</ul>{% else %}<p>No se ha seleccionado un método de asentamientos.</p>{% endif %}
+{% if methodology.iy %}<p>La aproximación algebraica de Ishihara y Yoshimine (1992), recogida por Idriss y Boulanger (2008), requiere el factor de seguridad y la resistencia SPT equivalente de arena limpia, (N₁)₆₀cs, de un procedimiento compatible. Se emplean únicamente las combinaciones indicadas arriba.{% if methodology.youd_iy %} La transferencia de la resistencia normalizada de Youd et al. (2001) es aproximada.{% endif %}</p>{% endif %}
+{% for note in methodology.notices %}<p>{{ note }}</p>{% endfor %}
+{% if methodology.notices %}<p class="reference">Fundamento: {{ methodology.reference }}</p>{% elif methodology.iy %}<p class="reference">Fundamento: Ishihara y Yoshimine (1992), figs. 9–10; Idriss y Boulanger (2008), ecs. 87, 90–93 y 96 (aproximación algebraica implementada).</p>{% endif %}
+{% if methodology.fs %}<h4>Índice de potencial de licuefacción</h4><p>Iwasaki et al. (1984): se calcula independientemente para cada perfil de FS seleccionado, con umbral FS = 1. No constituye un método adicional de desencadenamiento.</p>{% endif %}
+{% endif %}
+<h3>1.5. Susceptibilidad y dominio de aplicación</h3>
+<p>La selección de intervalos distingue el tipo de suelo, la saturación y los límites de cada correlación. Se evalúan los suelos SP, SW, SM, SP-SM y SW-SM cuando se encuentran bajo la napa del escenario y dentro del dominio de la metodología. Se supone comportamiento granular; el porcentaje de finos no determina por sí solo su plasticidad.</p>
+<p>Se excluyen los suelos CL mediante su clasificación SUCS, como criterio de selección del mecanismo granular. Boulanger e Idriss (2006, pp. 1422–1424, figs. 14–15) distinguen el comportamiento cíclico tipo arcilla y tipo arena en suelos finos; Bray y Sancio (2006, pp. 1171–1173) consideran la plasticidad y la humedad relativa al límite líquido. La exclusión no demuestra ausencia de ablandamiento cíclico. Los intervalos sobre la napa se idealizan como no saturados; la densificación de estos suelos queda fuera del mecanismo de reconsolidación saturada (Tokimatsu y Seed, 1987, pp. 862–864).</p>
+<p>Todos los estratos aportan al cálculo de esfuerzos verticales. Los intervalos fuera del dominio de una correlación se identifican como sin estimación, en lugar de atribuirles un resultado arbitrario; un valor indeterminado no equivale a cero. El LPI hereda las exclusiones y los intervalos sin FS del método correspondiente.</p>
+{% if exclusions %}
+{{ table_caption("Justificación de intervalos excluidos o sin estimación por método") }}
+<table style="font-size:8pt"><thead><tr><th style="width:20%">Método</th><th style="width:15%">Intervalos (m)</th><th style="width:11%">Estado</th><th style="width:34%">Justificación</th><th style="width:20%">Referencia</th></tr></thead><tbody>{% for row in exclusions %}<tr><td>{{ row.method }}</td><td>{{ row.intervals }}</td><td>{{ row.status }}</td><td>{{ row.reason }}</td><td>{{ row.reference }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p>La corrida no registra intervalos excluidos o sin estimación.</p>{% endif %}
+<section class="notation"><h3>1.6. Notación y simbología</h3>
+{% for group, entries in notation %}
+<h4>{{ group }}</h4>
+<table class="notation-table" aria-label="{{ group }}"><colgroup><col class="notation-symbol"><col></colgroup><tbody>
+{% for symbol, meaning in entries %}<tr><td class="symbol">{{ symbol }}</td><td class="meaning">{{ meaning }}</td></tr>{% endfor %}
+</tbody></table>
+{% endfor %}
+</section>
+{% for section in sections %}
+<section class="method"><h2>{{ section.title }}</h2>{% if section.subtitle %}<p class="reference">{{ section.subtitle }}</p>{% endif %}<p>{{ section.description }}</p><p class="reference">Referencia: {{ section.reference }}</p>
+{% if section.assumptions %}<p class="reference">Hipótesis de implementación: {{ section.assumptions }}</p>{% endif %}
+{% for step in section.steps %}<div class="calculation-step"><h4>{{ loop.index }}. {{ step.title }}</h4><p>{{ step.application }}</p><figure class="formula"><img src="{{ step.image }}"{% if step.width_pt %} style="width:{{ step.width_pt }}pt"{% endif %}></figure><p class="reference formula-reference">Referencia: {{ step.reference }}</p></div>{% endfor %}
+</section>
+{% for table in section.tables %}<section class="wide">{{ table_caption(table.title ~ " — " ~ section.title) }}{{ table.html | safe }}{{ table_notes(table) }}</section>{% endfor %}
+{% for plot in section.plots %}<section class="plot {{ plot.orientation | default(section.orientation) }}">{{ plot_figure(plot.path, plot.title) }}</section>{% endfor %}
+{% endfor %}
+{% if summaries %}
+{% for table in summaries %}<section class="wide">{% if loop.first %}<h2>Comparación de resultados</h2>{% endif %}{{ table_caption(table.title) }}{% if table.subtitle %}<p class="reference">{{ table.subtitle }}</p>{% endif %}{{ table.html | safe }}{{ table_notes(table) }}</section>{% endfor %}{% endif %}
+{% for plot in comparisons %}<section class="plot {{ plot.orientation }}">{{ plot_figure(plot.path, plot.title) }}</section>{% endfor %}
+</body></html>

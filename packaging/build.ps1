@@ -9,11 +9,11 @@ try {
     $env:WEASYPRINT_DLL_DIRECTORIES = $bin
     uv sync --locked
     if ($LASTEXITCODE -ne 0) { throw 'uv sync falló' }
-    uv run --locked python -c "from PySide6.QtCore import qVersion; from PySide6 import QtGui, QtWidgets, QtSvg; from weasyprint import HTML; print('Qt:', qVersion()); assert HTML(string='<p>ALF</p>').write_pdf().startswith(b'%PDF-')"
+    uv run --locked python -c "from PySide6.QtCore import qVersion; from PySide6 import QtGui, QtWidgets, QtSvg; from weasyprint import HTML; print('Qt:', qVersion()); assert HTML(string='<p>Aqu</p>').write_pdf().startswith(b'%PDF-')"
     if ($LASTEXITCODE -ne 0) { throw 'Fallo de importación Qt o WeasyPrint' }
     uv run --locked python -m unittest -v
     if ($LASTEXITCODE -ne 0) { throw 'Pruebas fallidas' }
-    # PyInstaller queda fuera del entorno de ejecución y del lock de ALF.
+    # PyInstaller queda fuera del entorno de ejecución y del lock de Aqu.
     uv run --locked --with 'pyinstaller==6.22.3' python packaging/build_windows.py --msys2-prefix $Msys2Prefix
     if ($LASTEXITCODE -ne 0) { throw 'Construcción fallida' }
 } finally {
