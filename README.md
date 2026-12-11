@@ -2,7 +2,7 @@
 
 [![Descargar Aqu](https://img.shields.io/github/v/release/diegobasico/Aqu?label=Descargar%20Aqu&color=blue)](https://github.com/diegobasico/Aqu/releases/latest)
 
-Herramienta geotécnica para evaluar el potencial de licuefacción, estimar asentamientos poslicuefacción y calcular el LPI a partir de ensayos SPT.
+Herramienta geotécnica para evaluar el potencial de licuefacción, estimar asentamientos poslicuefacción y calcular el índice de potencial de licuefacción (LPI) a partir de ensayos SPT.
 
 ## Metodologías
 
@@ -15,7 +15,7 @@ Herramienta geotécnica para evaluar el potencial de licuefacción, estimar asen
 | Asentamientos | Tokimatsu y Seed (1987) |
 | LPI | Iwasaki et al. (1984) |
 
-Consulta las referencias en `papers/` y las formulaciones en las memorias de cálculo.
+Consulta las referencias bibliográficas en `papers/` y las formulaciones en las memorias de cálculo.
 
 ## Instalación
 
@@ -27,7 +27,7 @@ Aqu se distribuye como una aplicación standalone para Windows x64 con sus depen
 
 ## Ejecución desde el código fuente
 
-Utiliza Python 3.12 o posterior y [uv](https://docs.astral.sh/uv/). Para generar memorias desde el código fuente, instala las bibliotecas nativas de [WeasyPrint](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html).
+Utiliza Python 3.12 o posterior, [uv](https://docs.astral.sh/uv/) y las bibliotecas nativas de [WeasyPrint](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html).
 
 | Comando | Función |
 |---|---|
@@ -39,10 +39,38 @@ En la CLI, utiliza las flechas o `j/k` para navegar, Espacio para seleccionar, T
 
 ## Características
 
-- Ingreso SPT compatible con Excel.
-- Comparación de metodologías y gráficos de 600 dpi.
-- Exportación CSV, XLSX, PNG y PDF.
-- Generación automática de memorias con formulaciones y referencias bibliográficas.
+- Ingreso de datos SPT compatible con Excel.
+- Comparación de metodologías.
+- Gráficos de 600 dpi.
+- Exportación en CSV, XLSX, PNG y PDF.
+- Generación automática de memorias de cálculo con formulaciones y referencias bibliográficas.
+
+## Build
+
+### Requisitos
+
+- Windows x64.
+- Python 3.12 o posterior (x64).
+- [uv](https://docs.astral.sh/uv/).
+- [MSYS2](https://www.msys2.org/) con entorno UCRT64.
+- Pango y sus dependencias nativas.
+
+Desde la terminal MSYS2 UCRT64, ejecuta:
+
+```bash
+pacman -Syu
+pacman -S --needed mingw-w64-ucrt-x86_64-pango
+```
+
+Desde PowerShell, en la raíz del repositorio, ejecuta:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\packaging\build.ps1
+```
+
+El script instala las dependencias, ejecuta las pruebas y construye la distribución standalone mediante PyInstaller.
+
+Encuentra el ejecutable, el ZIP distribuible y su checksum SHA-256 en `dist/`.
 
 ## TODO
 
@@ -51,8 +79,9 @@ En la CLI, utiliza las flechas o `j/k` para navegar, Espacio para seleccionar, T
 - [ ] Ampliar y validar los dominios de aplicación de los métodos.
 - [ ] Validar la normalización SPT e interpolaciones de Tokimatsu y Seed.
 - [ ] Automatizar el análisis de sensibilidad y la comparación con Liquefy.
-- [ ] Guardar y recuperar proyectos; importar perfiles y resultados de referencia.
-- [ ] Ampliar correcciones por confinamiento, sobrecarga y esfuerzo cortante estático.
-- [ ] Ampliar las verificaciones mediante casos publicados y pruebas GUI.
+- [ ] Implementar el guardado y recuperación de proyectos.
+- [ ] Importar perfiles estratigráficos y resultados de referencia.
+- [ ] Ampliar las correcciones por confinamiento, sobrecarga y esfuerzo cortante estático.
+- [ ] Ampliar las verificaciones mediante casos publicados y pruebas de interfaz.
 - [ ] Validar la distribución en instalaciones limpias de Windows.
 - [ ] Incorporar un instalador y firma digital.
